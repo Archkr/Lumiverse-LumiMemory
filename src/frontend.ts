@@ -11,6 +11,7 @@ import type {
   ManualItemKind,
   PromptCompilationPreview,
 } from "./types";
+import { LUMI_MEMORY_GUIDE } from "./ui/guide";
 import { LUMI_MEMORY_CSS } from "./ui/styles";
 
 type MainTab = "chronicle" | "ledger" | "preview" | "diagnostics" | "settings";
@@ -100,7 +101,8 @@ export function setup(ctx: SpindleFrontendContext): () => void {
     shortName: "Memory",
     headerTitle: "LumiMemory",
     description: "Cache-native, event-sourced long-term memory, delta chapters, verbatim anchors, and epistemic secrets",
-    keywords: ["memory", "ledger", "chronicle", "chapters", "arcs", "secrets", "anchors", "cache"],
+    keywords: ["memory", "ledger", "chronicle", "chapters", "arcs", "volumes", "secrets", "anchors", "cache"],
+    guide: LUMI_MEMORY_GUIDE,
     iconSvg: LEDGER_ICON,
   });
   cleanups.push(() => drawer.destroy());
