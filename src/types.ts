@@ -330,7 +330,6 @@ export interface LumiMemorySettings {
   maxAnchorsInRecall: number;
   epistemicStrictMode: boolean;
   embeddingsEnabled: boolean;
-  lumiStateInterop: boolean;
   decisionsEnabled: boolean;
   decisionConnectionId: string | null;
   decisionModel: string;

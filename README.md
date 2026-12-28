@@ -58,7 +58,7 @@ It requires no special prose preset, never mutates or deletes your original chat
 | **Zero Blocking Calls** | Prompt interception is purely local and fast; sidecar extraction, sealing, and consolidation run asynchronously after replies finish. |
 | **Decision Model Gating** | Optional native `decisions-v1` (Jev / Mercury Decide) integration detects clean scene breaks in ~50ms (even in **Window Only** mode) and skips full LLM extraction on filler/banter turns while never skipping verbatim anchors. |
 | **Native Multi-Page Guide** | Ships a searchable 6-page contextual guide rendered directly in Lumiverse's native Guide viewer. |
-| **Composable & Portable** | Publishes `lumi_state.v1` (`lumi_memory.state.current`), notifies **LumiCache** (`cache_epoch.<chatId>`), imports/exports JSON archives, and exports snapshots to standard Lumiverse World Books. |
+| **Portable & Cache-Aware** | Notifies **LumiCache** (`cache_epoch.<chatId>`) on planned rollups, imports/exports JSON archives, and exports snapshots to standard Lumiverse World Books. |
 
 ---
 
@@ -88,7 +88,7 @@ flowchart TD
     E -- Yes --> F[Seal delta Chapter → consolidate Arc → Volume]
     E -- No --> G[Persist ledger & refresh optional embeddings]
     F --> G
-    G --> H[Publish lumi_state.v1 & LumiCache epoch]
+    G --> H[Notify LumiCache epoch on planned rollups]
 
     I[Next generation starts] --> J[Zone A: Splice immutable Volumes/Arcs/Chapters in place]
     J --> K[Zone B: Inject scene-scoped Anchors, Secrets, Threads, Relations & Facts at late tail]
@@ -114,7 +114,7 @@ flowchart TD
 | Sidecar connection | Any saved Lumiverse connection (dedicated profile or active chat fallback) |
 | Build output | Committed `dist/backend.js` and `dist/frontend.js` |
 
-LumiMemory degrades gracefully by capability: semantic embeddings, LumiState interop, and World Book export are completely optional and never block core memory or normal chat.
+LumiMemory degrades gracefully by capability: Decision models, semantic embeddings, and World Book export are completely optional and never block core memory or normal chat.
 
 ---
 
@@ -194,7 +194,7 @@ Click the **Guide** button in the LumiMemory drawer header at any time to open t
 <summary><b>Settings</b> &mdash; sidecar model, compression windows, cache &amp; interop controls</summary>
 
 - Configure sidecar connection, model override, temperature, timeout, RPM pacing, and `reasoning: off`.
-- Tune verbatim tail size, chapter min/max bounds, chapters per arc, arcs per volume, spliced chronicle role, late-tail depth *K*, dynamic token budget, strict epistemic isolation, semantic embedding boost, and LumiState interop.
+- Tune chapter windowing, Decision model gating, spliced chronicle role, late-tail depth *K*, dynamic token budget, epistemic secret isolation, and semantic embedding search.
 
 </details>
 
@@ -280,9 +280,8 @@ Each secret tracks three explicit sets:
 | **Arcs per Volume** | `4` | Number of unconsolidated arcs rolled into one Volume (`2–12`). |
 | **Dynamic Token Budget** | `1400` | Maximum token budget for Zone B `<lumi_memory_context>` (`300–8000`). |
 | **Spliced Chronicle Role** | `system` | Message role for Zone A Volumes/Arcs/Chapters (`system`, `assistant`, or `user`). |
-| **Strict Epistemic Isolation** | `true` | Omits unpinned active secrets when no knower is present in the scene. |
+| **Strict Epistemic Isolation** | `true` | Only injects unpinned active secrets when a knower is present in the scene. |
 | **Semantic Embedding Boost** | `true` | Uses `spindle.embeddings` (when granted) to boost long-range callback recall. |
-| **LumiState / LumiMind Interop** | `true` | Publishes `lumi_state.v1` and reads present cast from companion extensions. |
 | **Auto-Seal Chapters** | `true` | Automatically seals chapters when scene/window thresholds are met. |
 | **Auto-Consolidate Arcs / Volumes** | `true` / `true` | Automatically consolidates older chapters into Arcs and older arcs into Volumes. |
 
@@ -316,14 +315,9 @@ Each secret tracks three explicit sets:
 
 ## Extension interoperability
 
-LumiMemory participates cleanly in Lumiverse's shared RPC pool:
-
 | Endpoint | Direction | Purpose |
 |---|---|---|
-| `lumi_memory.contract.v1` | Published | Advertises `lumi_state.v1` contract and extension capabilities. |
-| `lumi_memory.state.current` | Published | Exposes active scene location, time cue, present cast, and open threads (`lumi_state.snapshot.v1`). |
 | `lumi_memory.cache_epoch.<chatId>` | Published | Signals planned prefix transitions (chapter seal / arc or volume consolidation) to **LumiCache**. |
-| `lumi_state.state.current` / `lumi_mind.state.current` | Consumed *(optional)* | Enriches present-cast detection for epistemic secret filtering and 1-hop recall without extra LLM calls. |
 
 ---
 

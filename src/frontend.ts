@@ -2175,16 +2175,12 @@ export function setup(ctx: SpindleFrontendContext): () => void {
     const card3 = el("div", "lmem-card");
     card3.append(
       el("span", "lmem-section-title", "Memory Behavior"),
-      renderSwitchControl("Hide secrets from absent characters", "Withholds unpinned secrets when no character who knows them is present.", draft.epistemicStrictMode, (v) => {
+      renderSwitchControl("Only inject secrets when a knower is present", "Withholds unpinned secrets if nobody in the current scene knows them, preventing accidental metagaming.", draft.epistemicStrictMode, (v) => {
         draft.epistemicStrictMode = v;
         scheduleAutoSave();
       }),
       renderSwitchControl("Semantic memory search", "Uses Lumiverse embeddings (when enabled) to recall older plot callbacks.", draft.embeddingsEnabled, (v) => {
         draft.embeddingsEnabled = v;
-        scheduleAutoSave();
-      }),
-      renderSwitchControl("Sync with LumiState / LumiMind", "Shares active scene cast and open threads with companion extensions.", draft.lumiStateInterop, (v) => {
-        draft.lumiStateInterop = v;
         scheduleAutoSave();
       }),
     );

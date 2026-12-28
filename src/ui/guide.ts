@@ -17,7 +17,7 @@ export const LUMI_MEMORY_GUIDE: MultiPageGuideDefinition = {
     "- [Chronicle, Chapters, Arcs & Volumes](chronicle.md) — Scene-boundary sealing, delta compression, 3-tier rollups, host-clipped history handling, and Verbatim Anchors.",
     "- [Event-Sourced Ledger & Epistemic Secrets](ledger.md) — Deterministic state reduction, centrality-based recall, strict secret non-leakage, and swipe/fork provenance.",
     "- [Two-Zone KV Cache & Prompt Layout](cache-and-prompts.md) — How Zone A + Zone B preserve prefix KV caches, Prompt Breakdown attribution, role selection, and LumiCache interop.",
-    "- [Sidecar Setup, Settings & Interop](settings-and-interop.md) — Choosing a sidecar model, update modes, semantic embeddings, LumiState/LumiMind interop, and archive/World Book export.",
+    "- [Sidecar Setup, Settings & Portability](settings-and-interop.md) — Choosing a sidecar model, Decision models, semantic embeddings, and JSON/World Book export.",
     "- [Troubleshooting & FAQ](troubleshooting.md) — Permissions, sidecar timeouts, cache hit drops, and safe rebuilds.",
     "",
     "## The Five Tabs",
@@ -25,7 +25,7 @@ export const LUMI_MEMORY_GUIDE: MultiPageGuideDefinition = {
     "- **Ledger** — Searchable, editable **Facts**, **Threads**, **Secrets** (with Known By / Hidden From / False Beliefs), and **Relations**, with pin/lock toggles and source message provenance.",
     "- **Preview** — Live **Two-Zone Prompt & Cache Inspector** showing exact Zone A spliced blocks, exact Zone B dynamic recall text, prefix cacheability, and omitted-secret counts.",
     "- **Health** — Update policy switcher (`immediate` / `lagged` / `manual`), KV Cache turn log, sidecar run telemetry, JSON archive Export/Import, **Export to World Book**, and Rebuild.",
-    "- **Settings** — Sidecar connection/model, reasoning toggle, chapter/arc/volume sizing, late-tail depth, chronicle role, epistemic isolation, embeddings, and LumiState interop.",
+    "- **Settings** — Sidecar connection/model, thinking minimization, chapter/arc/volume windowing, Decision model gating, epistemic isolation, and semantic embeddings.",
   ].join("\n"),
   pages: [
     {
@@ -126,7 +126,6 @@ export const LUMI_MEMORY_GUIDE: MultiPageGuideDefinition = {
         "## Optional Integrations",
         "- **Decision Model (`decisions-v1`)** — Pair with a fast System-1 Decision connection (e.g., Jev / Mercury Decide) to pinpoint natural scene breaks for chapter sealing (even in **Window Only** mode!) and skip full sidecar LLM extraction on pure filler/banter turns.",
         "- **Semantic Embedding Boost** — Uses Lumiverse's `spindle.embeddings` API (when permission is granted) to embed active facts, threads, anchors, and secrets for long-range semantic callback recall.",
-        "- **LumiState / LumiMind Interop** — Publishes `lumi_memory.state.current` (`lumi_state.v1`) and reads present cast from `lumi_state.state.current` or `lumi_mind.state.current` when installed.",
         "- **JSON Archives & World Book Export** — Export/import full timelines (or sequel checkpoints for a new chat) under **Health**, or click **Export to World Book** to snapshot your Volumes, Arcs, Chapters, and Anchors into a standard Lumiverse lorebook.",
         "",
         "[Back to overview](index.md)",

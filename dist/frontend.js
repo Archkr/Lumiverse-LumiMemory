@@ -12,7 +12,7 @@ var LUMI_MEMORY_GUIDE = {
     "- [Chronicle, Chapters, Arcs & Volumes](chronicle.md) \u2014 Scene-boundary sealing, delta compression, 3-tier rollups, host-clipped history handling, and Verbatim Anchors.",
     "- [Event-Sourced Ledger & Epistemic Secrets](ledger.md) \u2014 Deterministic state reduction, centrality-based recall, strict secret non-leakage, and swipe/fork provenance.",
     "- [Two-Zone KV Cache & Prompt Layout](cache-and-prompts.md) \u2014 How Zone A + Zone B preserve prefix KV caches, Prompt Breakdown attribution, role selection, and LumiCache interop.",
-    "- [Sidecar Setup, Settings & Interop](settings-and-interop.md) \u2014 Choosing a sidecar model, update modes, semantic embeddings, LumiState/LumiMind interop, and archive/World Book export.",
+    "- [Sidecar Setup, Settings & Portability](settings-and-interop.md) \u2014 Choosing a sidecar model, Decision models, semantic embeddings, and JSON/World Book export.",
     "- [Troubleshooting & FAQ](troubleshooting.md) \u2014 Permissions, sidecar timeouts, cache hit drops, and safe rebuilds.",
     "",
     "## The Five Tabs",
@@ -20,7 +20,7 @@ var LUMI_MEMORY_GUIDE = {
     "- **Ledger** \u2014 Searchable, editable **Facts**, **Threads**, **Secrets** (with Known By / Hidden From / False Beliefs), and **Relations**, with pin/lock toggles and source message provenance.",
     "- **Preview** \u2014 Live **Two-Zone Prompt & Cache Inspector** showing exact Zone A spliced blocks, exact Zone B dynamic recall text, prefix cacheability, and omitted-secret counts.",
     "- **Health** \u2014 Update policy switcher (`immediate` / `lagged` / `manual`), KV Cache turn log, sidecar run telemetry, JSON archive Export/Import, **Export to World Book**, and Rebuild.",
-    "- **Settings** \u2014 Sidecar connection/model, reasoning toggle, chapter/arc/volume sizing, late-tail depth, chronicle role, epistemic isolation, embeddings, and LumiState interop."
+    "- **Settings** \u2014 Sidecar connection/model, thinking minimization, chapter/arc/volume windowing, Decision model gating, epistemic isolation, and semantic embeddings."
   ].join("\n"),
   pages: [
     {
@@ -121,7 +121,6 @@ var LUMI_MEMORY_GUIDE = {
         "## Optional Integrations",
         "- **Decision Model (`decisions-v1`)** \u2014 Pair with a fast System-1 Decision connection (e.g., Jev / Mercury Decide) to pinpoint natural scene breaks for chapter sealing (even in **Window Only** mode!) and skip full sidecar LLM extraction on pure filler/banter turns.",
         "- **Semantic Embedding Boost** \u2014 Uses Lumiverse's `spindle.embeddings` API (when permission is granted) to embed active facts, threads, anchors, and secrets for long-range semantic callback recall.",
-        "- **LumiState / LumiMind Interop** \u2014 Publishes `lumi_memory.state.current` (`lumi_state.v1`) and reads present cast from `lumi_state.state.current` or `lumi_mind.state.current` when installed.",
         "- **JSON Archives & World Book Export** \u2014 Export/import full timelines (or sequel checkpoints for a new chat) under **Health**, or click **Export to World Book** to snapshot your Volumes, Arcs, Chapters, and Anchors into a standard Lumiverse lorebook.",
         "",
         "[Back to overview](index.md)"
@@ -2931,16 +2930,12 @@ ${c.summary}`)
     const card3 = el("div", "lmem-card");
     card3.append(
       el("span", "lmem-section-title", "Memory Behavior"),
-      renderSwitchControl("Hide secrets from absent characters", "Withholds unpinned secrets when no character who knows them is present.", draft.epistemicStrictMode, (v) => {
+      renderSwitchControl("Only inject secrets when a knower is present", "Withholds unpinned secrets if nobody in the current scene knows them, preventing accidental metagaming.", draft.epistemicStrictMode, (v) => {
         draft.epistemicStrictMode = v;
         scheduleAutoSave();
       }),
       renderSwitchControl("Semantic memory search", "Uses Lumiverse embeddings (when enabled) to recall older plot callbacks.", draft.embeddingsEnabled, (v) => {
         draft.embeddingsEnabled = v;
-        scheduleAutoSave();
-      }),
-      renderSwitchControl("Sync with LumiState / LumiMind", "Shares active scene cast and open threads with companion extensions.", draft.lumiStateInterop, (v) => {
-        draft.lumiStateInterop = v;
         scheduleAutoSave();
       })
     );

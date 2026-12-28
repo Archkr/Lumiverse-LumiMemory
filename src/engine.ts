@@ -58,7 +58,6 @@ export const DEFAULT_SETTINGS: LumiMemorySettings = {
   maxAnchorsInRecall: 10,
   epistemicStrictMode: true,
   embeddingsEnabled: true,
-  lumiStateInterop: true,
   decisionsEnabled: false,
   decisionConnectionId: null,
   decisionModel: "",
@@ -197,8 +196,6 @@ export function normalizeSettings(input: unknown): LumiMemorySettings {
       typeof raw.epistemicStrictMode === "boolean" ? raw.epistemicStrictMode : DEFAULT_SETTINGS.epistemicStrictMode,
     embeddingsEnabled:
       typeof raw.embeddingsEnabled === "boolean" ? raw.embeddingsEnabled : DEFAULT_SETTINGS.embeddingsEnabled,
-    lumiStateInterop:
-      typeof raw.lumiStateInterop === "boolean" ? raw.lumiStateInterop : DEFAULT_SETTINGS.lumiStateInterop,
     decisionsEnabled:
       typeof raw.decisionsEnabled === "boolean" ? raw.decisionsEnabled : DEFAULT_SETTINGS.decisionsEnabled,
     decisionConnectionId:

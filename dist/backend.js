@@ -1,5 +1,4 @@
 // src/types.ts
-var EXTENSION_ID = "lumi_memory";
 var EXTENSION_VERSION = "1.0.0";
 var SCHEMA_VERSION = 1;
 
@@ -33,7 +32,6 @@ var DEFAULT_SETTINGS = {
   maxAnchorsInRecall: 10,
   epistemicStrictMode: true,
   embeddingsEnabled: true,
-  lumiStateInterop: true,
   decisionsEnabled: false,
   decisionConnectionId: null,
   decisionModel: "",
@@ -137,7 +135,6 @@ function normalizeSettings(input) {
     maxAnchorsInRecall: Math.round(clampNumber(raw.maxAnchorsInRecall, DEFAULT_SETTINGS.maxAnchorsInRecall, 1, 30)),
     epistemicStrictMode: typeof raw.epistemicStrictMode === "boolean" ? raw.epistemicStrictMode : DEFAULT_SETTINGS.epistemicStrictMode,
     embeddingsEnabled: typeof raw.embeddingsEnabled === "boolean" ? raw.embeddingsEnabled : DEFAULT_SETTINGS.embeddingsEnabled,
-    lumiStateInterop: typeof raw.lumiStateInterop === "boolean" ? raw.lumiStateInterop : DEFAULT_SETTINGS.lumiStateInterop,
     decisionsEnabled: typeof raw.decisionsEnabled === "boolean" ? raw.decisionsEnabled : DEFAULT_SETTINGS.decisionsEnabled,
     decisionConnectionId: typeof raw.decisionConnectionId === "string" && raw.decisionConnectionId.trim() ? raw.decisionConnectionId.trim() : null,
     decisionModel: typeof raw.decisionModel === "string" ? raw.decisionModel.trim() : "",
@@ -2675,98 +2672,6 @@ async function testDecisionConnection(input) {
   };
 }
 
-// src/lumi-state.ts
-var LUMI_STATE_PROTOCOL = "lumi_state.v1";
-var LUMI_STATE_SCHEMA_VERSION = 1;
-var LUMI_MEMORY_STATE_ENDPOINT = `${EXTENSION_ID}.state.current`;
-function makeMemoryLumiStateSnapshot(timeline, generatedAt = Date.now()) {
-  if (!timeline || !timeline.active) {
-    return {
-      protocol: LUMI_STATE_PROTOCOL,
-      schemaVersion: LUMI_STATE_SCHEMA_VERSION,
-      source: {
-        extensionId: EXTENSION_ID,
-        extensionVersion: EXTENSION_VERSION,
-        endpoint: LUMI_MEMORY_STATE_ENDPOINT
-      },
-      chatId: timeline?.chatId ?? null,
-      revision: timeline?.revision ?? 0,
-      freshness: "unavailable",
-      generatedAt,
-      updatedAt: timeline?.updatedAt ?? null,
-      visibility: "public",
-      state: { locations: [], times: [], cast: [], objects: [], conditions: [], threads: [] }
-    };
-  }
-  const scene = timeline.reduced.scene;
-  const provenance = {
-    extensionId: EXTENSION_ID,
-    method: "event_sourced_reducer",
-    observedAt: scene.updatedAt || timeline.updatedAt
-  };
-  const locations = scene.location ? [{ id: "scene:location", name: scene.location, current: true, provenance }] : [];
-  const times = scene.timeCue ? [{ id: "scene:time", label: scene.timeCue, current: true, provenance }] : [];
-  const cast = scene.presentCast.map((name) => {
-    const slug = name.trim().toLocaleLowerCase().replace(/[^a-z0-9]+/g, "_");
-    return {
-      id: `memory_cast:${slug}`,
-      actor: { namespace: "lumi_memory.entity", id: slug, kind: "npc" },
-      links: [],
-      name,
-      aliases: [],
-      present: true,
-      confirmed: true,
-      publicStance: "",
-      provenance
-    };
-  });
-  const threads = Object.values(timeline.reduced.threads).filter((t) => t.status === "open").map((t) => ({
-    id: t.id,
-    title: t.title,
-    summary: t.summary,
-    status: t.status,
-    urgency: t.urgency,
-    entities: [...t.entities],
-    provenance: {
-      extensionId: EXTENSION_ID,
-      method: t.manual ? "manual" : "event_sourced_reducer",
-      observedAt: t.updatedAt
-    }
-  }));
-  return {
-    protocol: LUMI_STATE_PROTOCOL,
-    schemaVersion: LUMI_STATE_SCHEMA_VERSION,
-    source: {
-      extensionId: EXTENSION_ID,
-      extensionVersion: EXTENSION_VERSION,
-      endpoint: LUMI_MEMORY_STATE_ENDPOINT
-    },
-    chatId: timeline.chatId,
-    revision: timeline.revision,
-    freshness: timeline.pendingMessageCount > 0 || timeline.paused ? "stale" : "fresh",
-    generatedAt,
-    updatedAt: timeline.updatedAt,
-    visibility: "public",
-    state: { locations, times, cast, objects: [], conditions: [], threads }
-  };
-}
-function extractPresentCastFromExternalSnapshot(snapshot, expectedChatId) {
-  if (!snapshot || typeof snapshot !== "object" || Array.isArray(snapshot)) return [];
-  const obj = snapshot;
-  if (obj.chatId && obj.chatId !== expectedChatId) return [];
-  const state = obj.state && typeof obj.state === "object" ? obj.state : null;
-  const cast = Array.isArray(state?.cast) ? state.cast : Array.isArray(obj.actors) ? obj.actors : [];
-  const out = [];
-  for (const entry of cast) {
-    if (!entry || typeof entry !== "object") continue;
-    const rec = entry;
-    if (rec.present === false) continue;
-    const name = typeof rec.name === "string" ? rec.name.trim() : typeof rec.canonicalName === "string" ? rec.canonicalName.trim() : "";
-    if (name) out.push(name);
-  }
-  return out;
-}
-
 // src/storage.ts
 var SETTINGS_PATH = "global/settings.json";
 var MEMORIES_DIR = "memories";
@@ -2920,22 +2825,6 @@ async function resolveFallbackConnectionId(userId, chatId) {
   }
   return activeConnectionByUser.get(userId) ?? null;
 }
-async function readExternalPresentCast(chatId, enabled) {
-  if (!enabled) return [];
-  const candidates = ["lumi_state.state.current", "lumi_mind.state.current"];
-  for (const endpoint of candidates) {
-    try {
-      const snapshot = await Promise.race([
-        spindle.rpcPool.read(endpoint),
-        new Promise((resolve) => setTimeout(() => resolve(null), 120))
-      ]);
-      const cast = extractPresentCastFromExternalSnapshot(snapshot, chatId);
-      if (cast.length > 0) return cast;
-    } catch {
-    }
-  }
-  return [];
-}
 async function embedQueryBestEffort(queryText, timeline, settings, userId) {
   if (!settings.embeddingsEnabled || !hasPermission("embeddings")) return null;
   if (Object.keys(timeline.embeddings).length === 0) return null;
@@ -3006,9 +2895,6 @@ async function refreshEmbeddingsForTimeline(timeline, settings, userId, signal) 
   } catch {
   }
 }
-function publishRpcState(timeline) {
-  spindle.rpcPool.sync("state.current", makeMemoryLumiStateSnapshot(timeline), { requires: [] });
-}
 function bumpCacheEpoch(chatId) {
   try {
     spindle.rpcPool.sync(`cache_epoch.${chatId}`, { epoch: `${Date.now()}` }, { requires: [] });
@@ -3049,9 +2935,6 @@ async function sendState(userId, chatId, characterId) {
 }
 async function persistAndPublish(timeline, userId, pushToUi = true) {
   await saveTimeline(timeline, userId);
-  if (activeChats.get(userId)?.chatId === timeline.chatId) {
-    publishRpcState(timeline);
-  }
   if (pushToUi) {
     await sendState(userId, timeline.chatId);
   }
@@ -3411,7 +3294,6 @@ async function buildLivePreview(userId, chatId) {
       sourceIndexInChat: m.index_in_chat ?? 0
     }))
   ];
-  const externalCast = await readExternalPresentCast(chatId, settings.lumiStateInterop);
   const queryText = transcript.slice(-3).map((m) => m.content).join("\n");
   const queryVector = await embedQueryBestEffort(queryText, timeline, settings, userId);
   const prev = prevCompiledHashesByChat.get(keyFor(userId, chatId));
@@ -3419,7 +3301,6 @@ async function buildLivePreview(userId, chatId) {
     messages: simulatedMessages,
     timeline,
     settings,
-    externalPresentCast: externalCast,
     queryVector,
     previousCompiledMessageHashes: prev?.hashes ?? null,
     previousCompiledMessageTokens: prev?.tokens ?? null
@@ -3427,36 +3308,6 @@ async function buildLivePreview(userId, chatId) {
   lastPreviewByChat.set(keyFor(userId, chatId), compiled.preview);
   return compiled.preview;
 }
-spindle.rpcPool.sync(
-  "contract.v1",
-  {
-    schemaVersion: 1,
-    protocol: "lumi_state.v1",
-    extension: EXTENSION_ID,
-    extensionVersion: EXTENSION_VERSION,
-    capabilities: [
-      "event_sourced_memory",
-      "delta_chapters",
-      "arc_consolidation",
-      "verbatim_anchors",
-      "epistemic_secrets",
-      "cache_native_two_zone",
-      "hash_pinned_forks"
-    ],
-    endpoints: { state: `${EXTENSION_ID}.state.current` },
-    channels: [
-      {
-        endpoint: `${EXTENSION_ID}.state.current`,
-        schema: "lumi_state.snapshot.v1",
-        visibility: "public",
-        requires: [],
-        mode: "sync"
-      }
-    ]
-  },
-  { requires: [] }
-);
-publishRpcState(null);
 spindle.registerInterceptor(async (messages, context) => {
   try {
     const chatId = context.chatId;
@@ -3466,7 +3317,6 @@ spindle.registerInterceptor(async (messages, context) => {
     const [timeline, settings] = await Promise.all([getTimeline(chatId, userId), getSettings(userId)]);
     if (!timeline.active || timeline.paused) return messages;
     const k = keyFor(userId, chatId);
-    const externalCast = await readExternalPresentCast(chatId, settings.lumiStateInterop);
     const tailText = messages.filter((m) => m.__isChatHistory || typeof m.sourceMessageId === "string").slice(-3).map((m) => typeof m.content === "string" ? m.content : "").join("\n");
     const queryVector = await embedQueryBestEffort(tailText, timeline, settings, userId);
     const prev = prevCompiledHashesByChat.get(k);
@@ -3474,7 +3324,6 @@ spindle.registerInterceptor(async (messages, context) => {
       messages,
       timeline,
       settings,
-      externalPresentCast: externalCast,
       queryVector,
       previousCompiledMessageHashes: prev?.hashes ?? null,
       previousCompiledMessageTokens: prev?.tokens ?? null,
@@ -3603,7 +3452,6 @@ spindle.onFrontendMessage(async (payload, userId) => {
       if (msg.chatId) rememberChatUser(msg.chatId, userId);
       activeChats.set(userId, { chatId: msg.chatId, characterId: msg.characterId });
       const timeline = msg.chatId ? await getTimeline(msg.chatId, userId) : null;
-      publishRpcState(timeline);
       await sendState(userId, msg.chatId, msg.characterId);
       if (timeline?.active && hasPermission("chat_mutation")) {
         const raw = await getChatMessages(timeline.chatId).catch(() => []);
