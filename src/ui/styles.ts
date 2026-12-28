@@ -762,6 +762,96 @@ export const LUMI_MEMORY_CSS = `
   font-size: 10.5px;
 }
 
+/* Interactive Window Cadence Diagram */
+.lmem-window-viz {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 10px 11px;
+  border: 1px solid color-mix(in srgb, var(--lmem-accent) 26%, var(--lmem-line));
+  border-radius: var(--lmem-radius);
+  background: linear-gradient(135deg, color-mix(in srgb, var(--lmem-accent) 7%, var(--lmem-panel)), var(--lmem-fill));
+}
+.lmem-window-bar {
+  display: flex;
+  height: 24px;
+  border-radius: 7px;
+  overflow: hidden;
+  border: 1px solid var(--lmem-line);
+  font-size: 10px;
+  font-weight: 700;
+}
+.lmem-window-seg {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 6px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: flex-grow 200ms ease;
+}
+.lmem-window-seg.seal {
+  background: color-mix(in srgb, var(--lmem-accent) 28%, var(--lmem-panel));
+  color: var(--lmem-text);
+  border-right: 1px solid var(--lmem-line-hover);
+}
+.lmem-window-seg.keep {
+  background: color-mix(in srgb, var(--lmem-success) 20%, var(--lmem-panel));
+  color: var(--lmem-success);
+}
+.lmem-window-summary {
+  font-size: 11px;
+  color: var(--lmem-muted);
+  line-height: 1.45;
+}
+.lmem-window-summary strong { color: var(--lmem-text); }
+
+/* Collapsible Advanced Section */
+.lmem-accordion {
+  border: 1px solid var(--lmem-line);
+  border-radius: var(--lmem-radius-lg);
+  background: var(--lmem-panel);
+  overflow: hidden;
+}
+.lmem-accordion-head {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 11px 13px;
+  cursor: pointer;
+  user-select: none;
+}
+.lmem-accordion-head::-webkit-details-marker { display: none; }
+.lmem-accordion-head:hover { background: var(--lmem-fill-hover); }
+.lmem-accordion[open] .lmem-chron-chevron { transform: rotate(180deg); }
+.lmem-accordion-body {
+  padding: 2px 13px 13px;
+  border-top: 1px solid var(--lmem-line);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.lmem-link-btn {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  border: 1px solid var(--lmem-line);
+  border-radius: 999px;
+  background: var(--lmem-fill);
+  color: var(--lmem-muted);
+  font-size: 10px;
+  font-weight: 650;
+  cursor: pointer;
+  transition: all var(--lmem-transition);
+}
+.lmem-link-btn:hover { color: var(--lmem-accent); border-color: color-mix(in srgb, var(--lmem-accent) 40%, var(--lmem-line)); background: var(--lmem-accent-muted); }
+
 @media (prefers-reduced-motion: reduce) {
   .lmem-root *, .lmem-root *::before, .lmem-root *::after {
     animation-duration: .01ms !important;

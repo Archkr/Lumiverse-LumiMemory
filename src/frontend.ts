@@ -200,6 +200,7 @@ export function setup(ctx: SpindleFrontendContext): () => void {
   let autoSaveTimer: ReturnType<typeof setTimeout> | null = null;
   let testResult: { ok: boolean; message: string } | null = null;
   let ledgerListHost: HTMLElement | null = null;
+  let advancedOpen = false;
   const openChronicleIds = new Set<string>();
 
   const mountedComponents = new Set<SpindleMountedComponent<unknown>>();
@@ -987,8 +988,29 @@ export function setup(ctx: SpindleFrontendContext): () => void {
     const chronCard = el("div", "lmem-card");
     const chronHead = el("div", "lmem-card-head");
     const chronTitle = el("span", "lmem-section-title");
-    chronTitle.append(icon("layers", true), document.createTextNode("Chronicle (Zone A Prefix)"));
+    chronTitle.append(icon("layers", true), document.createTextNode("Story Chronicle"));
     const chronBtns = el("div", "lmem-toolbar");
+    const s = state?.settings;
+    if (s) {
+      const batchTxt = s.sealOnSceneShifts && s.minChapterMessages !== s.maxChapterMessages
+        ? `${s.minChapterMessages}–${s.maxChapterMessages}`
+        : `${s.maxChapterMessages}`;
+      const triggerAt = s.verbatimTailMessages + s.maxChapterMessages;
+      const schedChip = el(
+        "button",
+        "lmem-link-btn",
+        tl.updateMode === "windowed"
+          ? `Windowed · seals ${batchTxt} at ${triggerAt} msgs`
+          : `${tl.updateMode[0].toUpperCase()}${tl.updateMode.slice(1)} · keeps ${s.verbatimTailMessages} recent`,
+      );
+      schedChip.type = "button";
+      schedChip.title = "Change schedule & chapter window in Settings";
+      schedChip.addEventListener("click", () => {
+        activeTab = "settings";
+        render();
+      });
+      chronBtns.append(schedChip);
+    }
     chronBtns.append(
       btn("Seal Chapter", () => send({ type: "seal_chapter_now", chatId: tl.chatId }), "default", { small: true, icon: "book" }),
       btn("Roll Up Arc", () => send({ type: "consolidate_arc_now", chatId: tl.chatId }), "default", { small: true, icon: "layers" }),
@@ -1451,34 +1473,31 @@ export function setup(ctx: SpindleFrontendContext): () => void {
     const tl = state?.timeline;
     if (!tl) return view;
 
-    // Auto-Update Policy Card
-    const policyCard = el("div", "lmem-card");
-    const pHead = el("div", "lmem-card-head");
-    pHead.append(el("span", "lmem-section-title", "Auto-Update Cadence"), pill(tl.updateMode, "accent"));
-    policyCard.append(pHead);
-
-    const modeGrid = el("div", "lmem-mode-grid");
-    for (const mode of ["immediate", "lagged", "windowed", "manual"] as LedgerUpdateMode[]) {
-      const b = el("button", tl.updateMode === mode ? "lmem-mode-btn active" : "lmem-mode-btn", mode);
-      b.type = "button";
-      b.addEventListener("click", () =>
-        send({ type: "set_update_policy", chatId: tl.chatId, mode, lagTurns: mode === "lagged" ? Math.max(1, tl.updateLagTurns || 2) : 0 }),
-      );
-      modeGrid.append(b);
-    }
-    policyCard.append(modeGrid);
-
+    // Schedule summary linking straight to Settings (single source of truth!)
     const s = state?.settings;
-    const modeDesc =
+    const schedCard = el("div", "lmem-card");
+    const schedHead = el("div", "lmem-card-head");
+    schedHead.append(
+      el("span", "lmem-section-title", "Active Schedule"),
+      btn("Configure Schedule", () => { activeTab = "settings"; render(); }, "quiet", { small: true, icon: "settings" }),
+    );
+    const batchLabel = s
+      ? s.sealOnSceneShifts && s.minChapterMessages !== s.maxChapterMessages
+        ? `${s.minChapterMessages}–${s.maxChapterMessages}`
+        : `${s.maxChapterMessages}`
+      : "—";
+    const schedText =
       tl.updateMode === "windowed" && s
-        ? `Zero sidecar calls until ${s.verbatimTailMessages + s.maxChapterMessages} uncovered messages accumulate → extracts & seals oldest ${s.minChapterMessages === s.maxChapterMessages ? s.maxChapterMessages : `${s.minChapterMessages}–${s.maxChapterMessages}`}, keeping newest ${s.verbatimTailMessages} verbatim.`
+        ? `Windowed: waits for ${s.verbatimTailMessages + s.maxChapterMessages} unsummarized messages → extracts & seals the oldest ${batchLabel}, keeping the newest ${s.verbatimTailMessages} untouched.`
         : tl.updateMode === "lagged"
-          ? `Leaves ${Math.max(1, tl.updateLagTurns || 2)} turn(s) behind the latest reply so you can swipe before extraction runs.`
+          ? `Lagged: extracts ${Math.max(1, tl.updateLagTurns || 2)} turn(s) behind the newest reply.`
           : tl.updateMode === "manual"
-            ? "Automatic sidecar extraction is off. Click the Sync button in the header whenever you want to update."
-            : "Reconciles and extracts new events asynchronously after every completed reply.";
-    policyCard.append(el("div", "lmem-hint", modeDesc));
-    view.append(policyCard);
+            ? "Manual: runs only when you click Sync."
+            : s
+              ? `Immediate: extracts after each reply; seals oldest ${batchLabel} once ${s.verbatimTailMessages + s.maxChapterMessages} unsummarized messages build up.`
+              : "Immediate mode.";
+    schedCard.append(schedHead, el("div", "lmem-hint", schedText));
+    view.append(schedCard);
 
     // Portability & Maintenance
     const toolsCard = el("div", "lmem-card");
@@ -1716,18 +1735,6 @@ export function setup(ctx: SpindleFrontendContext): () => void {
     }
     modelField.append(modelSlot);
 
-    const row1 = el("div", "lmem-field-row");
-    row1.append(
-      renderNumberField("Temperature", draft.controllerTemperature, 0, 1.5, 0.05, false, (n) => {
-        draft.controllerTemperature = n;
-        scheduleAutoSave();
-      }),
-      renderNumberField("Timeout (seconds)", draft.controllerTimeoutSeconds, 15, 300, 5, true, (n) => {
-        draft.controllerTimeoutSeconds = n;
-        scheduleAutoSave();
-      }),
-    );
-
     const testRow = el("div", "lmem-toolbar");
     testRow.append(
       btn(
@@ -1759,8 +1766,7 @@ export function setup(ctx: SpindleFrontendContext): () => void {
     card1.append(
       connField,
       modelField,
-      row1,
-      renderSwitchControl("Disable Sidecar Reasoning", "Passes reasoning: off for fast, low-cost extraction calls.", draft.disableControllerReasoning, (v) => {
+      renderSwitchControl("Disable Sidecar Reasoning", "Keeps background memory extraction fast and low-cost.", draft.disableControllerReasoning, (v) => {
         draft.disableControllerReasoning = v;
         scheduleAutoSave();
       }),
@@ -1768,10 +1774,16 @@ export function setup(ctx: SpindleFrontendContext): () => void {
     );
     view.append(card1);
 
-    // Card 2: Chronicle & Cache Tuning with Quick Presets!
+    // Card 2: Unified Schedule & Chapter Window (single clear place for WHEN + HOW MUCH!)
     const card2 = el("div", "lmem-card");
-    card2.append(el("span", "lmem-section-title", "Chronicle & Cache Tuning"));
+    const card2Head = el("div", "lmem-card-head");
+    card2Head.append(el("span", "lmem-section-title", "Schedule & Chapter Window"));
+    card2.append(card2Head);
 
+    const tl = state.timeline;
+    const currentMode: LedgerUpdateMode = tl?.updateMode ?? "immediate";
+
+    // Quick starting presets
     const presetRow = el("div", "lmem-preset-row");
     const applyPreset = (
       label: string,
@@ -1783,7 +1795,7 @@ export function setup(ctx: SpindleFrontendContext): () => void {
         send({ type: "set_update_policy", chatId: state.activeChatId, mode: updateMode, lagTurns: 0 });
       }
       scheduleAutoSave();
-      showNotice("info", `Applied "${label}" preset.`);
+      showNotice("info", `Applied "${label}" starting preset.`);
     };
     const makePreset = (label: string, patch: Partial<LumiMemorySettings>, mode?: LedgerUpdateMode) => {
       const chip = el("button", "lmem-preset-chip", label);
@@ -1792,50 +1804,253 @@ export function setup(ctx: SpindleFrontendContext): () => void {
       return chip;
     };
     presetRow.append(
-      makePreset("Balanced (Scene-Aware)", { verbatimTailMessages: 8, minChapterMessages: 8, maxChapterMessages: 16, sealOnSceneShifts: true, dynamicTokenBudget: 1400 }, "immediate"),
-      makePreset("40→20 Windowed", { verbatimTailMessages: 20, minChapterMessages: 20, maxChapterMessages: 20, sealOnSceneShifts: false, dynamicTokenBudget: 1600 }, "windowed"),
-      makePreset("Marathon (1,000+ Turns)", { verbatimTailMessages: 10, minChapterMessages: 12, maxChapterMessages: 20, chaptersPerArc: 4, arcsPerVolume: 3, sealOnSceneShifts: true }),
-      makePreset("Tight Context", { verbatimTailMessages: 6, minChapterMessages: 6, maxChapterMessages: 10, dynamicTokenBudget: 900 }),
+      makePreset("Scene-Aware", { verbatimTailMessages: 8, minChapterMessages: 8, maxChapterMessages: 16, sealOnSceneShifts: true, dynamicTokenBudget: 1400 }, "immediate"),
+      makePreset("Rolling Window (20/20)", { verbatimTailMessages: 20, minChapterMessages: 20, maxChapterMessages: 20, sealOnSceneShifts: false, dynamicTokenBudget: 1600 }, "windowed"),
+      makePreset("Marathon", { verbatimTailMessages: 10, minChapterMessages: 12, maxChapterMessages: 20, chaptersPerArc: 4, arcsPerVolume: 3, sealOnSceneShifts: true }),
+      makePreset("Small Context", { verbatimTailMessages: 6, minChapterMessages: 6, maxChapterMessages: 10, dynamicTokenBudget: 900 }),
     );
     card2.append(presetRow);
 
-    const windowPreview = el("div", "lmem-hint");
-    const refreshWindowPreview = () => {
-      const minC = Math.max(4, Math.round(draft.minChapterMessages || 4));
-      const maxC = Math.max(minC, Math.round(draft.maxChapterMessages || minC));
-      const tail = Math.max(2, Math.round(draft.verbatimTailMessages || 2));
-      const batchLabel = minC === maxC ? `${maxC}` : `${minC}–${maxC}`;
-      windowPreview.textContent = `Window cadence: triggers at ${tail + maxC} uncovered msgs → seals oldest ${batchLabel}, keeps newest ${tail} verbatim.`;
-    };
-    refreshWindowPreview();
+    // Mode selector (when to run) right above the numbers that control it!
+    const modeField = el("div", "lmem-field");
+    modeField.append(el("label", "lmem-label", "When should LumiMemory run?"));
+    const modeGrid = el("div", "lmem-mode-grid");
+    const modeLabels: Array<[LedgerUpdateMode, string]> = [
+      ["immediate", "Every Reply"],
+      ["lagged", "Wait N Turns"],
+      ["windowed", "Full Window"],
+      ["manual", "Manual Only"],
+    ];
+    for (const [mode, label] of modeLabels) {
+      const b = el("button", currentMode === mode ? "lmem-mode-btn active" : "lmem-mode-btn", label);
+      b.type = "button";
+      b.disabled = !tl;
+      b.addEventListener("click", () => {
+        if (!tl) return;
+        send({
+          type: "set_update_policy",
+          chatId: tl.chatId,
+          mode,
+          lagTurns: mode === "lagged" ? Math.max(1, tl.updateLagTurns || 2) : 0,
+        });
+      });
+      modeGrid.append(b);
+    }
+    modeField.append(modeGrid);
+    card2.append(modeField);
 
-    const g1 = el("div", "lmem-field-row");
-    g1.append(
-      renderNumberField("Verbatim Tail (msgs)", draft.verbatimTailMessages, 2, 80, 1, true, (n) => {
-        draft.verbatimTailMessages = n;
-        refreshWindowPreview();
+    // Inline Lag turns stepper when "Wait N Turns" (lagged) is selected!
+    if (tl && currentMode === "lagged") {
+      card2.append(
+        renderNumberField(
+          "Turns to wait behind latest reply",
+          Math.max(1, tl.updateLagTurns || 2),
+          1,
+          20,
+          1,
+          true,
+          (n) => {
+            send({ type: "set_update_policy", chatId: tl.chatId, mode: "lagged", lagTurns: n });
+          },
+          "Lets you swipe or edit recent replies freely before extraction runs.",
+        ),
+      );
+    }
+
+    // Live Visual Window Diagram (updates in real time as you adjust steppers!)
+    const viz = el("div", "lmem-window-viz");
+    const vizBar = el("div", "lmem-window-bar");
+    const sealSeg = el("div", "lmem-window-seg seal");
+    const keepSeg = el("div", "lmem-window-seg keep");
+    vizBar.append(sealSeg, keepSeg);
+    const vizSummary = el("div", "lmem-window-summary");
+    viz.append(vizBar, vizSummary);
+
+    const refreshWindowViz = () => {
+      const tail = Math.max(2, Math.round(draft.verbatimTailMessages || 2));
+      const minC = Math.max(4, Math.round(draft.minChapterMessages || 4));
+      const maxC = draft.sealOnSceneShifts ? Math.max(minC, Math.round(draft.maxChapterMessages || minC)) : minC;
+      const triggerMin = tail + minC;
+      const triggerMax = tail + maxC;
+      const sealLabel = minC === maxC ? `${maxC}` : `${minC}–${maxC}`;
+      const triggerLabel = triggerMin === triggerMax ? `${triggerMax}` : `${triggerMin}–${triggerMax}`;
+
+      sealSeg.style.flexGrow = String(maxC);
+      keepSeg.style.flexGrow = String(tail);
+      sealSeg.textContent = `Summarize oldest ${sealLabel}`;
+      keepSeg.textContent = `Keep newest ${tail}`;
+
+      vizSummary.innerHTML = "";
+      const add = (txt: string, bold = false) => {
+        vizSummary.append(bold ? el("strong", undefined, txt) : document.createTextNode(txt));
+      };
+      if (currentMode === "windowed") {
+        add("Idle (0 sidecar calls) until ");
+        add(`${triggerLabel} unsummarized messages`, true);
+        add(" build up → summarizes & seals the ");
+        add(`oldest ${sealLabel}`, true);
+        add(", leaving the ");
+        add(`newest ${tail}`, true);
+        add(" word-for-word.");
+      } else if (currentMode === "manual") {
+        add("Runs only when you click Sync. Sealing summarizes the ");
+        add(`oldest ${sealLabel}`, true);
+        add(" while keeping the ");
+        add(`newest ${tail}`, true);
+        add(" untouched.");
+      } else if (currentMode === "lagged") {
+        add(`Extracts facts ${Math.max(1, tl?.updateLagTurns || 2)} turn(s) behind. Seals `);
+        add(`oldest ${sealLabel}`, true);
+        add(" once ");
+        add(`${triggerLabel} messages`, true);
+        add(" build up.");
+      } else {
+        add("Extracts facts after each reply. Seals ");
+        add(`oldest ${sealLabel}`, true);
+        add(" into a chapter once ");
+        add(`${triggerLabel} messages`, true);
+        add(" build up (keeps ");
+        add(`newest ${tail}`, true);
+        add(" word-for-word).");
+      }
+    };
+    refreshWindowViz();
+
+    // Direct, plain-English window steppers (1 chapter stepper when fixed, 2 when scene-aware!)
+    const windowSteppers = el("div", "lmem-field-row");
+    if (!draft.sealOnSceneShifts) {
+      windowSteppers.append(
+        renderNumberField(
+          "Messages per chapter",
+          draft.maxChapterMessages,
+          4,
+          120,
+          1,
+          true,
+          (n) => {
+            draft.minChapterMessages = n;
+            draft.maxChapterMessages = n;
+            refreshWindowViz();
+            scheduleAutoSave();
+          },
+          "How many oldest messages get compressed each time.",
+        ),
+        renderNumberField(
+          "Keep recent messages",
+          draft.verbatimTailMessages,
+          2,
+          80,
+          1,
+          true,
+          (n) => {
+            draft.verbatimTailMessages = n;
+            refreshWindowViz();
+            scheduleAutoSave();
+          },
+          "Always sent word-for-word to the AI.",
+        ),
+      );
+      card2.append(windowSteppers);
+    } else {
+      windowSteppers.append(
+        renderNumberField(
+          "Min chapter size",
+          draft.minChapterMessages,
+          4,
+          80,
+          1,
+          true,
+          (n) => {
+            draft.minChapterMessages = n;
+            if (draft.maxChapterMessages < n) draft.maxChapterMessages = n;
+            refreshWindowViz();
+            scheduleAutoSave();
+          },
+          "Earliest message count to seal on a scene break.",
+        ),
+        renderNumberField(
+          "Max chapter size",
+          draft.maxChapterMessages,
+          4,
+          120,
+          1,
+          true,
+          (n) => {
+            draft.maxChapterMessages = Math.max(draft.minChapterMessages, n);
+            refreshWindowViz();
+            scheduleAutoSave();
+          },
+          "Force-seals if no scene break occurred.",
+        ),
+      );
+      card2.append(
+        windowSteppers,
+        renderNumberField(
+          "Keep recent messages",
+          draft.verbatimTailMessages,
+          2,
+          80,
+          1,
+          true,
+          (n) => {
+            draft.verbatimTailMessages = n;
+            refreshWindowViz();
+            scheduleAutoSave();
+          },
+          "Newest messages always kept word-for-word.",
+        ),
+      );
+    }
+
+    card2.append(
+      viz,
+      renderSwitchControl(
+        "Seal at scene breaks",
+        "Wait for a location/time/cast shift inside Min–Max instead of cutting at a fixed message count.",
+        draft.sealOnSceneShifts,
+        (v) => {
+          draft.sealOnSceneShifts = v;
+          if (!v) draft.minChapterMessages = draft.maxChapterMessages;
+          scheduleAutoSave();
+          render();
+        },
+      ),
+    );
+    view.append(card2);
+
+    // Card 3: Core Memory Behavior
+    const card3 = el("div", "lmem-card");
+    card3.append(
+      el("span", "lmem-section-title", "Memory Behavior"),
+      renderSwitchControl("Hide secrets from absent characters", "Withholds unpinned secrets when no character who knows them is present.", draft.epistemicStrictMode, (v) => {
+        draft.epistemicStrictMode = v;
         scheduleAutoSave();
       }),
-      renderNumberField("Late-Tail Depth K", draft.lateTailDepth, 1, 10, 1, true, (n) => {
-        draft.lateTailDepth = n;
+      renderSwitchControl("Semantic memory search", "Uses Lumiverse embeddings (when enabled) to recall older plot callbacks.", draft.embeddingsEnabled, (v) => {
+        draft.embeddingsEnabled = v;
+        scheduleAutoSave();
+      }),
+      renderSwitchControl("Sync with LumiState / LumiMind", "Shares active scene cast and open threads with companion extensions.", draft.lumiStateInterop, (v) => {
+        draft.lumiStateInterop = v;
         scheduleAutoSave();
       }),
     );
-    const g2 = el("div", "lmem-field-row");
-    g2.append(
-      renderNumberField("Min Chapter (msgs)", draft.minChapterMessages, 4, 80, 1, true, (n) => {
-        draft.minChapterMessages = n;
-        refreshWindowPreview();
-        scheduleAutoSave();
-      }),
-      renderNumberField("Max Chapter (msgs)", draft.maxChapterMessages, 4, 120, 1, true, (n) => {
-        draft.maxChapterMessages = n;
-        refreshWindowPreview();
-        scheduleAutoSave();
-      }),
-    );
-    const g3 = el("div", "lmem-field-row");
-    g3.append(
+    view.append(card3);
+
+    // Card 4: Collapsible Advanced Tuning
+    const adv = el("details", "lmem-accordion");
+    adv.open = advancedOpen;
+    adv.addEventListener("toggle", () => {
+      advancedOpen = adv.open;
+    });
+    const advHead = el("summary", "lmem-accordion-head");
+    const advChev = icon("chevron", true);
+    advChev.classList.add("lmem-chron-chevron");
+    advHead.append(el("span", "lmem-section-title", "Advanced Tuning (Rollups, Cache & Model)"), advChev);
+
+    const advBody = el("div", "lmem-accordion-body");
+    const gRollup = el("div", "lmem-field-row");
+    gRollup.append(
       renderNumberField("Chapters per Arc", draft.chaptersPerArc, 2, 16, 1, true, (n) => {
         draft.chaptersPerArc = n;
         scheduleAutoSave();
@@ -1845,9 +2060,30 @@ export function setup(ctx: SpindleFrontendContext): () => void {
         scheduleAutoSave();
       }),
     );
-    const g4 = el("div", "lmem-field-row");
+
+    const gBudget = el("div", "lmem-field-row");
+    gBudget.append(
+      renderNumberField("Active memory budget (tokens)", draft.dynamicTokenBudget, 300, 8000, 100, true, (n) => {
+        draft.dynamicTokenBudget = n;
+        scheduleAutoSave();
+      }),
+      renderNumberField(
+        "Messages after memory block",
+        draft.lateTailDepth,
+        1,
+        10,
+        1,
+        true,
+        (n) => {
+          draft.lateTailDepth = n;
+          scheduleAutoSave();
+        },
+        "Smaller = higher KV cache hit rate.",
+      ),
+    );
+
     const roleField = el("div", "lmem-field");
-    roleField.append(el("label", "lmem-label", "Spliced Chronicle Role"));
+    roleField.append(el("label", "lmem-label", "Chronicle message role"));
     const roleSlot = el("div", "lmem-control-slot");
     const roleOptions: SpindleSelectOption[] = [
       { value: "system", label: "system", sublabel: "Default chronicle role" },
@@ -1872,7 +2108,7 @@ export function setup(ctx: SpindleFrontendContext): () => void {
     };
     if (typeof ctx.components?.mountSelect === "function") {
       queueMount(
-        () => ctx.components.mountSelect(roleSlot, { value: draft.chronicleRole, options: roleOptions, ariaLabel: "Spliced chronicle role", onChange: onRoleChange }),
+        () => ctx.components.mountSelect(roleSlot, { value: draft.chronicleRole, options: roleOptions, ariaLabel: "Chronicle message role", onChange: onRoleChange }),
         roleFallback,
       );
     } else {
@@ -1880,21 +2116,13 @@ export function setup(ctx: SpindleFrontendContext): () => void {
     }
     roleField.append(roleSlot);
 
-    g4.append(
-      renderNumberField("Dynamic Token Budget", draft.dynamicTokenBudget, 300, 8000, 100, true, (n) => {
-        draft.dynamicTokenBudget = n;
-        scheduleAutoSave();
-      }),
-      roleField,
-    );
-
     const placeField = el("div", "lmem-field");
-    placeField.append(el("label", "lmem-label", "Zone B Dynamic Recall Placement"));
+    placeField.append(el("label", "lmem-label", "Active memory placement"));
     const placeSlot = el("div", "lmem-control-slot");
     const placeOptions: SpindleSelectOption[] = [
-      { value: "late_tail", label: "Late Tail (Recommended)", sublabel: "Maximum KV prefix cache hit rate" },
-      { value: "before_verbatim", label: "Before Verbatim History", sublabel: "Immediately after spliced chapters" },
-      { value: "system_top", label: "Top of System Prompt", sublabel: "Legacy placement" },
+      { value: "late_tail", label: "Near end of chat (Best KV Cache)", sublabel: "Keeps ~90% prefix cached every turn" },
+      { value: "before_verbatim", label: "Before recent verbatim turns", sublabel: "Right after sealed chapters" },
+      { value: "system_top", label: "Top of system prompt", sublabel: "Legacy placement" },
     ];
     const onPlaceChange = (val: string) => {
       draft.injectionPlacement = val as LumiMemorySettings["injectionPlacement"];
@@ -1914,7 +2142,7 @@ export function setup(ctx: SpindleFrontendContext): () => void {
     };
     if (typeof ctx.components?.mountSelect === "function") {
       queueMount(
-        () => ctx.components.mountSelect(placeSlot, { value: draft.injectionPlacement, options: placeOptions, ariaLabel: "Dynamic ledger placement", onChange: onPlaceChange }),
+        () => ctx.components.mountSelect(placeSlot, { value: draft.injectionPlacement, options: placeOptions, ariaLabel: "Active memory placement", onChange: onPlaceChange }),
         placeFallback,
       );
     } else {
@@ -1922,43 +2150,39 @@ export function setup(ctx: SpindleFrontendContext): () => void {
     }
     placeField.append(placeSlot);
 
-    card2.append(
+    const gModel = el("div", "lmem-field-row");
+    gModel.append(
+      renderNumberField("Sidecar temperature", draft.controllerTemperature, 0, 1.5, 0.05, false, (n) => {
+        draft.controllerTemperature = n;
+        scheduleAutoSave();
+      }),
+      renderNumberField("Sidecar timeout (s)", draft.controllerTimeoutSeconds, 15, 300, 5, true, (n) => {
+        draft.controllerTimeoutSeconds = n;
+        scheduleAutoSave();
+      }),
+    );
+
+    advBody.append(
+      gRollup,
+      gBudget,
       placeField,
-      g1,
-      g2,
-      windowPreview,
-      g3,
-      g4,
-      renderSwitchControl("Seal on Scene Shifts", "Seals cleanly on detected scene breaks inside Min–Max. Turn off for strict fixed-size windows.", draft.sealOnSceneShifts, (v) => {
-        draft.sealOnSceneShifts = v;
-        scheduleAutoSave();
-      }),
-      renderSwitchControl("Strict Epistemic Isolation", "Omits unpinned active secrets whenever no knower is present in the scene.", draft.epistemicStrictMode, (v) => {
-        draft.epistemicStrictMode = v;
-        scheduleAutoSave();
-      }),
-      renderSwitchControl("Semantic Embedding Boost", "Uses Lumiverse embeddings (if granted) to boost long-range callback recall.", draft.embeddingsEnabled, (v) => {
-        draft.embeddingsEnabled = v;
-        scheduleAutoSave();
-      }),
-      renderSwitchControl("LumiState / LumiMind Interop", "Publishes lumi_state.v1 and consumes companion scene presence.", draft.lumiStateInterop, (v) => {
-        draft.lumiStateInterop = v;
-        scheduleAutoSave();
-      }),
-      renderSwitchControl("Auto-Seal Chapters", "Automatically seals older turns into delta chapters behind the verbatim tail.", draft.autoSealChapters, (v) => {
+      roleField,
+      gModel,
+      renderSwitchControl("Auto-seal chapters", "Automatically compress older turns behind recent messages.", draft.autoSealChapters, (v) => {
         draft.autoSealChapters = v;
         scheduleAutoSave();
       }),
-      renderSwitchControl("Auto-Consolidate Arcs", "Rolls up oldest chapters into an Arc while preserving active anchors verbatim.", draft.autoConsolidateArcs, (v) => {
+      renderSwitchControl("Auto-consolidate Arcs", "Roll oldest chapters into Arcs while keeping anchors verbatim.", draft.autoConsolidateArcs, (v) => {
         draft.autoConsolidateArcs = v;
         scheduleAutoSave();
       }),
-      renderSwitchControl("Auto-Consolidate Volumes", "Rolls up oldest arcs into a Volume for 1,000+ turn campaigns.", draft.autoConsolidateVolumes, (v) => {
+      renderSwitchControl("Auto-consolidate Volumes", "Roll oldest Arcs into Volumes for 1,000+ turn chats.", draft.autoConsolidateVolumes, (v) => {
         draft.autoConsolidateVolumes = v;
         scheduleAutoSave();
       }),
     );
-    view.append(card2);
+    adv.append(advHead, advBody);
+    view.append(adv);
 
     return view;
   }
