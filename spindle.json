@@ -1,0 +1,24 @@
+{
+  "identifier": "lumi_memory",
+  "version": "0.1.0",
+  "name": "LumiMemory",
+  "author": "Archkr",
+  "github": "https://github.com/Archkr/Lumiverse-LumiMemory",
+  "homepage": "https://github.com/Archkr/Lumiverse-LumiMemory",
+  "description": "Cache-native, event-sourced long-term memory and chronicle engine with splice-in-place delta chapters, immutable verbatim anchors, epistemic secret isolation, and late-tail scene recall.",
+  "permissions": [
+    "generation",
+    "interceptor",
+    "chats",
+    "chat_mutation",
+    "characters",
+    "personas",
+    "ui_panels",
+    "embeddings",
+    "world_books"
+  ],
+  "interceptorTimeoutMs": 10000,
+  "entry_backend": "dist/backend.js",
+  "entry_frontend": "dist/frontend.js",
+  "minimum_lumiverse_version": "1.1.6"
+}
