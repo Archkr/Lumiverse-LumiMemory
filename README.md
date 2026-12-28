@@ -7,6 +7,7 @@
 [![Version](https://img.shields.io/badge/version-1.0.0-8b7cf6)](./spindle.json)
 [![Lumiverse](https://img.shields.io/badge/Lumiverse-%E2%89%A5%201.1.6-d4a35a)](https://github.com/prolix-oc/Lumiverse)
 [![Status](https://img.shields.io/badge/status-stable-6f9f78)](https://github.com/Archkr/Lumiverse-LumiMemory)
+[![License](https://img.shields.io/badge/license-Lumiverse%20Community%202.2-6f9f78)](./LICENSE.md)
 
 *Compress thousands of turns without busting your KV cache, losing Chekhov's guns, or leaking secrets.*
 
@@ -39,6 +40,7 @@ It requires no special prose preset, never mutates or deletes your original chat
 15. [Extension interoperability](#extension-interoperability)
 16. [Troubleshooting](#troubleshooting)
 17. [Development & 200-turn replay benchmark](#development--200-turn-replay-benchmark)
+18. [License](#license)
 
 ---
 
@@ -382,3 +384,9 @@ The test suite (`src/engine.test.ts`, `src/compiler.test.ts`, `src/controller.te
 - Chronological flushing of Volumes, Arcs, and Chapters when the host clips older turns
 - Decision model (`decisions-v1`) scene-break detection, filler-turn gating, and verbatim-anchor protection
 - Clean swipe/edit rollback and chat-fork inheritance with zero ghost facts
+
+---
+
+## License
+
+LumiMemory is provided under the **Lumiverse Community License 2.2**. See [`LICENSE.md`](./LICENSE.md) for the complete terms.
