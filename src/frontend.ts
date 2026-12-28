@@ -1039,17 +1039,30 @@ export function setup(ctx: SpindleFrontendContext): () => void {
     // Update Policy
     const policyRow = el("div", "lmem-toolbar");
     policyRow.append(el("span", "lmem-label", "Auto-Update Mode:"));
-    for (const mode of ["immediate", "lagged", "manual"] as LedgerUpdateMode[]) {
+    for (const mode of ["immediate", "lagged", "windowed", "manual"] as LedgerUpdateMode[]) {
       policyRow.append(
         btn(
           mode,
-          () => send({ type: "set_update_policy", chatId: tl.chatId, mode, lagTurns: mode === "lagged" ? 1 : 0 }),
+          () => send({ type: "set_update_policy", chatId: tl.chatId, mode, lagTurns: mode === "lagged" ? Math.max(1, tl.updateLagTurns || 2) : 0 }),
           tl.updateMode === mode ? "primary" : "quiet",
           true,
         ),
       );
     }
     toolsCard.append(policyRow);
+    if (tl.updateMode === "windowed") {
+      const s = state?.settings;
+      if (s) {
+        const triggerAt = s.verbatimTailMessages + s.maxChapterMessages;
+        toolsCard.append(
+          el(
+            "div",
+            "lmem-hint",
+            `Windowed mode: waits until ${triggerAt} uncovered messages accumulate, then extracts & seals the oldest ${s.minChapterMessages === s.maxChapterMessages ? s.maxChapterMessages : `${s.minChapterMessages}–${s.maxChapterMessages}`} (keeping the newest ${s.verbatimTailMessages} untouched).`,
+          ),
+        );
+      }
+    }
     view.append(toolsCard);
 
     // KV Cache Turn Telemetry
@@ -1233,15 +1246,34 @@ export function setup(ctx: SpindleFrontendContext): () => void {
       return f;
     };
 
+    const windowPreview = el("div", "lmem-hint");
+    const refreshWindowPreview = () => {
+      const minC = Math.max(4, Math.round(draft.minChapterMessages || 4));
+      const maxC = Math.max(minC, Math.round(draft.maxChapterMessages || minC));
+      const tail = Math.max(2, Math.round(draft.verbatimTailMessages || 2));
+      const batchLabel = minC === maxC ? `${maxC}` : `${minC}–${maxC}`;
+      windowPreview.textContent = `Seals oldest ${batchLabel} msgs once ${tail + maxC} uncovered msgs accumulate (keeps newest ${tail} verbatim).`;
+    };
+    refreshWindowPreview();
+
     const g1 = el("div", "lmem-field-row");
     g1.append(
-      numField("Verbatim Tail (msgs)", draft.verbatimTailMessages, 2, 40, (n) => (draft.verbatimTailMessages = n)),
+      numField("Verbatim Tail (msgs)", draft.verbatimTailMessages, 2, 80, (n) => {
+        draft.verbatimTailMessages = n;
+        refreshWindowPreview();
+      }),
       numField("Late-Tail Depth K", draft.lateTailDepth, 1, 10, (n) => (draft.lateTailDepth = n)),
     );
     const g2 = el("div", "lmem-field-row");
     g2.append(
-      numField("Min Chapter (msgs)", draft.minChapterMessages, 4, 40, (n) => (draft.minChapterMessages = n)),
-      numField("Max Chapter (msgs)", draft.maxChapterMessages, 6, 80, (n) => (draft.maxChapterMessages = n)),
+      numField("Min Chapter (msgs)", draft.minChapterMessages, 4, 80, (n) => {
+        draft.minChapterMessages = n;
+        refreshWindowPreview();
+      }),
+      numField("Max Chapter (msgs)", draft.maxChapterMessages, 4, 120, (n) => {
+        draft.maxChapterMessages = n;
+        refreshWindowPreview();
+      }),
     );
     const g3 = el("div", "lmem-field-row");
     g3.append(
@@ -1293,8 +1325,12 @@ export function setup(ctx: SpindleFrontendContext): () => void {
       fPlace,
       g1,
       g2,
+      windowPreview,
       g3,
       g4,
+      makeToggle("Seal on Scene Shifts", "Seal early at detected scene breaks inside Min–Max. Turn off for exact fixed-size chapters.", draft.sealOnSceneShifts, (v) => {
+        draft.sealOnSceneShifts = v;
+      }),
       makeToggle("Strict Epistemic Isolation", "Omit active secrets when no knower is present in the scene.", draft.epistemicStrictMode, (v) => {
         draft.epistemicStrictMode = v;
       }),

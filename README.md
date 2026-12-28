@@ -182,7 +182,7 @@ Click the **Guide** button in the LumiMemory drawer header at any time to open t
 <details>
 <summary><b>Health</b> &mdash; Update policy, KV Cache telemetry, sidecar logs &amp; portability</summary>
 
-- Switch per-chat auto-update mode between **Immediate**, **Lagged**, and **Manual**.
+- Switch per-chat auto-update mode between **Immediate**, **Lagged**, **Windowed** (zero sidecar calls until a full chapter window accumulates, e.g., trigger at 40 messages → extract & seal the oldest 20), and **Manual**.
 - Inspect the **KV Cache Telemetry** turn-by-turn log (`cache_hit`, `chapter_sealed`, `arc_consolidated`, `volume_consolidated`, `cold_start`).
 - Inspect **Recent Sidecar Runs** (operation, latency, structured source `tool` / `content_json` / `reasoning_json`, model, input tokens, and errors).
 - **Export JSON** / **Import JSON** (matching-chat restore or sequel checkpoint), **Export to World Book**, **Rebuild Unlocked**, or **Deactivate**.
@@ -271,9 +271,10 @@ Each secret tracks three explicit sets:
 | **Timeout (s)** | `90` | Wall-clock timeout per sidecar call (`15–300`). |
 | **Disable Sidecar Reasoning** | `true` | Passes `reasoning: { source: "off" }` for fast, low-cost extraction calls. |
 | **Dynamic Ledger Placement** | `late_tail` | `late_tail` (best KV cache), `before_verbatim`, or `system_top`. |
-| **Verbatim Tail (msgs)** | `8` | Minimum number of recent messages kept completely uncompressed (`2–40`). |
+| **Verbatim Tail (msgs)** | `8` | Minimum number of recent messages kept completely uncompressed (`2–80`). |
 | **Late-Tail Depth K** | `2` | Number of trailing verbatim messages placed *after* Zone B (`1–10`). |
-| **Min / Max Chapter (msgs)** | `8` / `16` | Scene-boundary sealing window behind the verbatim tail. |
+| **Min / Max Chapter (msgs)** | `8` / `16` | Scene-boundary sealing window behind the verbatim tail (`4–80` / `4–120`). Set equal (e.g., `20` / `20`) for exact fixed-size chapters. |
+| **Seal on Scene Shifts** | `true` | Seals early on `scene_shift` inside Min–Max; turn off for strict fixed-size windows. |
 | **Chapters per Arc** | `5` | Number of unconsolidated chapters rolled into one Arc (`2–16`). |
 | **Arcs per Volume** | `4` | Number of unconsolidated arcs rolled into one Volume (`2–12`). |
 | **Dynamic Token Budget** | `1400` | Maximum token budget for Zone B `<lumi_memory_context>` (`300–8000`). |

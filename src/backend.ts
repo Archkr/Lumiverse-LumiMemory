@@ -441,13 +441,23 @@ async function reconcileChat(
     timeline.health = "working";
     timeline.error = null;
 
-    // 1. Extract events for pending messages (respecting lagged mode unless forced).
+    // 1. Extract events for pending messages (respecting windowed & lagged modes unless forced).
+    const isWindowed = timeline.updateMode === "windowed" && !options?.forceSync && !options?.rebuild;
+    const windowCandidate = isWindowed ? selectSealCandidate(timeline, messages, settings) : null;
+    if (isWindowed && !windowCandidate) {
+      // Windowed mode: do zero sidecar calls until enough uncovered messages accumulate to seal a chapter!
+      timeline.health = timeline.pendingMessageCount > 0 ? "waiting" : "ready";
+      await persistAndPublish(timeline, userId);
+      return;
+    }
+
     const lagMessages =
       timeline.updateMode === "lagged" && !options?.forceSync && !options?.rebuild
         ? Math.max(1, timeline.updateLagTurns) * 2
         : 0;
-    const eligiblePending =
-      lagMessages > 0 && report.pendingMessages.length > lagMessages
+    const eligiblePending = isWindowed && windowCandidate
+      ? report.pendingMessages.filter((m) => windowCandidate.messages.some((cm) => cm.id === m.id))
+      : lagMessages > 0 && report.pendingMessages.length > lagMessages
         ? report.pendingMessages.slice(0, report.pendingMessages.length - lagMessages)
         : lagMessages > 0
           ? []

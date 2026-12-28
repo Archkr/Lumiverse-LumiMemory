@@ -91,20 +91,22 @@ export function selectSealCandidate(
     };
   }
 
-  // Gather message IDs where a scene_shift event was observed.
-  const sceneShiftIds = new Set(
-    timeline.events.filter((ev) => ev.kind === "scene_shift").map((ev) => ev.evidence.messageId),
-  );
+  // Gather message IDs where a scene_shift event was observed (when scene-boundary sealing is enabled).
+  const sceneShiftIds = settings.sealOnSceneShifts
+    ? new Set(timeline.events.filter((ev) => ev.kind === "scene_shift").map((ev) => ev.evidence.messageId))
+    : new Set<string>();
 
   // Look for the latest scene_shift strictly inside [minChapterMessages, maxChapterMessages]
   // where `eligible[count]` begins the *next* scene, so we seal messages [0 .. count-1]
   // right before the new scene starts.
   const maxIndex = Math.min(eligible.length, settings.maxChapterMessages);
   let boundaryCount: number | null = null;
-  for (let count = settings.minChapterMessages; count <= maxIndex; count += 1) {
-    const nextMsg = eligible[count];
-    if (nextMsg && sceneShiftIds.has(nextMsg.id)) {
-      boundaryCount = count;
+  if (sceneShiftIds.size > 0) {
+    for (let count = settings.minChapterMessages; count <= maxIndex; count += 1) {
+      const nextMsg = eligible[count];
+      if (nextMsg && sceneShiftIds.has(nextMsg.id)) {
+        boundaryCount = count;
+      }
     }
   }
 

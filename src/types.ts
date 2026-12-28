@@ -2,7 +2,7 @@ export const EXTENSION_ID = "lumi_memory" as const;
 export const EXTENSION_VERSION = "0.1.0" as const;
 export const SCHEMA_VERSION = 1 as const;
 
-export type LedgerUpdateMode = "immediate" | "lagged" | "manual";
+export type LedgerUpdateMode = "immediate" | "lagged" | "windowed" | "manual";
 export type InjectionPlacement = "late_tail" | "before_verbatim" | "system_top";
 export type TimelineHealth = "inactive" | "ready" | "working" | "waiting" | "paused" | "error";
 
@@ -317,6 +317,7 @@ export interface LumiMemorySettings {
   verbatimTailMessages: number;
   minChapterMessages: number;
   maxChapterMessages: number;
+  sealOnSceneShifts: boolean;
   chaptersPerArc: number;
   arcsPerVolume: number;
   chronicleRole: "system" | "assistant" | "user";

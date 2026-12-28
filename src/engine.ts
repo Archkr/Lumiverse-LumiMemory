@@ -45,6 +45,7 @@ export const DEFAULT_SETTINGS: LumiMemorySettings = {
   verbatimTailMessages: 8,
   minChapterMessages: 8,
   maxChapterMessages: 16,
+  sealOnSceneShifts: true,
   chaptersPerArc: 5,
   arcsPerVolume: 4,
   chronicleRole: "system",
@@ -130,10 +131,10 @@ export function clampNumber(value: unknown, fallback: number, min: number, max: 
 
 export function normalizeSettings(input: unknown): LumiMemorySettings {
   const raw = input && typeof input === "object" && !Array.isArray(input) ? (input as Record<string, unknown>) : {};
-  const minChapter = Math.round(clampNumber(raw.minChapterMessages, DEFAULT_SETTINGS.minChapterMessages, 4, 40));
+  const minChapter = Math.round(clampNumber(raw.minChapterMessages, DEFAULT_SETTINGS.minChapterMessages, 4, 80));
   const maxChapter = Math.max(
-    minChapter + 2,
-    Math.round(clampNumber(raw.maxChapterMessages, DEFAULT_SETTINGS.maxChapterMessages, 6, 80)),
+    minChapter,
+    Math.round(clampNumber(raw.maxChapterMessages, DEFAULT_SETTINGS.maxChapterMessages, 4, 120)),
   );
   const placement =
     raw.injectionPlacement === "late_tail" ||
@@ -168,9 +169,11 @@ export function normalizeSettings(input: unknown): LumiMemorySettings {
         ? raw.autoConsolidateVolumes
         : DEFAULT_SETTINGS.autoConsolidateVolumes,
     extractionBatchSize: Math.round(clampNumber(raw.extractionBatchSize, DEFAULT_SETTINGS.extractionBatchSize, 2, 20)),
-    verbatimTailMessages: Math.round(clampNumber(raw.verbatimTailMessages, DEFAULT_SETTINGS.verbatimTailMessages, 2, 40)),
+    verbatimTailMessages: Math.round(clampNumber(raw.verbatimTailMessages, DEFAULT_SETTINGS.verbatimTailMessages, 2, 80)),
     minChapterMessages: minChapter,
     maxChapterMessages: maxChapter,
+    sealOnSceneShifts:
+      typeof raw.sealOnSceneShifts === "boolean" ? raw.sealOnSceneShifts : DEFAULT_SETTINGS.sealOnSceneShifts,
     chaptersPerArc: Math.round(clampNumber(raw.chaptersPerArc, DEFAULT_SETTINGS.chaptersPerArc, 2, 16)),
     arcsPerVolume: Math.round(clampNumber(raw.arcsPerVolume, DEFAULT_SETTINGS.arcsPerVolume, 2, 12)),
     chronicleRole:
@@ -276,7 +279,10 @@ export function normalizeTimeline(input: unknown, chatId: string): LedgerTimelin
     paused: Boolean(raw.paused),
     revision: typeof raw.revision === "number" && Number.isFinite(raw.revision) ? Math.max(0, Math.floor(raw.revision)) : 0,
     updateMode:
-      raw.updateMode === "immediate" || raw.updateMode === "lagged" || raw.updateMode === "manual"
+      raw.updateMode === "immediate" ||
+      raw.updateMode === "lagged" ||
+      raw.updateMode === "windowed" ||
+      raw.updateMode === "manual"
         ? raw.updateMode
         : "immediate",
     updateLagTurns:

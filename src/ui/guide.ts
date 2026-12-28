@@ -120,6 +120,7 @@ export const LUMI_MEMORY_GUIDE: MultiPageGuideDefinition = {
         "## Auto-Update Modes (Health Tab)",
         "- **Immediate** — Reconciles after every completed turn (default).",
         "- **Lagged** — Keeps a turn buffer behind the newest reply so you can swipe freely before extraction runs.",
+        "- **Windowed** — Zero sidecar calls until `Verbatim Tail + Max Chapter` uncovered messages accumulate (for example, `Tail = 20, Min = 20, Max = 20` triggers at **40** messages, extracts & seals the **oldest 20**, and leaves the newest **20** untouched).",
         "- **Manual** — Never triggers automatic sidecar calls; click **Sync** whenever you want to update.",
         "",
         "## Optional Integrations",

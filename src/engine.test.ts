@@ -214,4 +214,43 @@ describe("Event-Sourced Ledger Reducer & Provenance", () => {
     expect(forked.reduced.facts["f-post"]).toBeUndefined();
     expect(forked.events.every((e) => e.evidence.messageId.startsWith("fork-"))).toBe(true);
   });
+
+  it("supports fixed-window cadence (e.g., trigger at 40 messages, seal oldest 20, keep newest 20 verbatim)", () => {
+    const timeline = createTimeline("chat-40-20");
+    timeline.active = true;
+    const settings = {
+      ...DEFAULT_SETTINGS,
+      verbatimTailMessages: 20,
+      minChapterMessages: 20,
+      maxChapterMessages: 20,
+      sealOnSceneShifts: false,
+    };
+
+    // At 39 messages: NOT ready yet (0 sidecar calls in windowed mode).
+    const msgs39 = Array.from({ length: 39 }, (_, i) => makeMsg(i, i % 2 === 0 ? "user" : "assistant", `Message ${i}`));
+    expect(selectSealCandidate(timeline, msgs39, settings)).toBeNull();
+
+    // At 40 messages: triggers and selects EXACTLY the oldest 20 (m0..m19), leaving m20..m39 verbatim!
+    const msgs40 = [...msgs39, makeMsg(39, "assistant", "Message 39")];
+    const c1 = selectSealCandidate(timeline, msgs40, settings);
+    expect(c1).not.toBeNull();
+    expect(c1!.sealReason).toBe("window_cap");
+    expect(c1!.messages).toHaveLength(20);
+    expect(c1!.messages[0].id).toBe("m0");
+    expect(c1!.messages[19].id).toBe("m19");
+
+    timeline.chapters.push(buildChapterRecord({ timeline, candidate: c1!, title: "Ch 1", deltaSummary: "m0..m19", entities: ["Rowan"] }));
+
+    // Next 19 messages (total 59 -> 39 uncovered): still idle!
+    const msgs59 = [...msgs40, ...Array.from({ length: 19 }, (_, i) => makeMsg(40 + i, (40 + i) % 2 === 0 ? "user" : "assistant", `Message ${40 + i}`))];
+    expect(selectSealCandidate(timeline, msgs59, settings)).toBeNull();
+
+    // At 60 messages (40 uncovered again: m20..m59): seals oldest 20 (m20..m39), leaving m40..m59 verbatim!
+    const msgs60 = [...msgs59, makeMsg(59, "assistant", "Message 59")];
+    const c2 = selectSealCandidate(timeline, msgs60, settings);
+    expect(c2).not.toBeNull();
+    expect(c2!.messages).toHaveLength(20);
+    expect(c2!.messages[0].id).toBe("m20");
+    expect(c2!.messages[19].id).toBe("m39");
+  });
 });

@@ -20,6 +20,7 @@ var DEFAULT_SETTINGS = {
   verbatimTailMessages: 8,
   minChapterMessages: 8,
   maxChapterMessages: 16,
+  sealOnSceneShifts: true,
   chaptersPerArc: 5,
   arcsPerVolume: 4,
   chronicleRole: "system",
@@ -95,10 +96,10 @@ function clampNumber(value, fallback, min, max) {
 }
 function normalizeSettings(input) {
   const raw = input && typeof input === "object" && !Array.isArray(input) ? input : {};
-  const minChapter = Math.round(clampNumber(raw.minChapterMessages, DEFAULT_SETTINGS.minChapterMessages, 4, 40));
+  const minChapter = Math.round(clampNumber(raw.minChapterMessages, DEFAULT_SETTINGS.minChapterMessages, 4, 80));
   const maxChapter = Math.max(
-    minChapter + 2,
-    Math.round(clampNumber(raw.maxChapterMessages, DEFAULT_SETTINGS.maxChapterMessages, 6, 80))
+    minChapter,
+    Math.round(clampNumber(raw.maxChapterMessages, DEFAULT_SETTINGS.maxChapterMessages, 4, 120))
   );
   const placement = raw.injectionPlacement === "late_tail" || raw.injectionPlacement === "before_verbatim" || raw.injectionPlacement === "system_top" ? raw.injectionPlacement : DEFAULT_SETTINGS.injectionPlacement;
   return {
@@ -114,9 +115,10 @@ function normalizeSettings(input) {
     autoConsolidateArcs: typeof raw.autoConsolidateArcs === "boolean" ? raw.autoConsolidateArcs : DEFAULT_SETTINGS.autoConsolidateArcs,
     autoConsolidateVolumes: typeof raw.autoConsolidateVolumes === "boolean" ? raw.autoConsolidateVolumes : DEFAULT_SETTINGS.autoConsolidateVolumes,
     extractionBatchSize: Math.round(clampNumber(raw.extractionBatchSize, DEFAULT_SETTINGS.extractionBatchSize, 2, 20)),
-    verbatimTailMessages: Math.round(clampNumber(raw.verbatimTailMessages, DEFAULT_SETTINGS.verbatimTailMessages, 2, 40)),
+    verbatimTailMessages: Math.round(clampNumber(raw.verbatimTailMessages, DEFAULT_SETTINGS.verbatimTailMessages, 2, 80)),
     minChapterMessages: minChapter,
     maxChapterMessages: maxChapter,
+    sealOnSceneShifts: typeof raw.sealOnSceneShifts === "boolean" ? raw.sealOnSceneShifts : DEFAULT_SETTINGS.sealOnSceneShifts,
     chaptersPerArc: Math.round(clampNumber(raw.chaptersPerArc, DEFAULT_SETTINGS.chaptersPerArc, 2, 16)),
     arcsPerVolume: Math.round(clampNumber(raw.arcsPerVolume, DEFAULT_SETTINGS.arcsPerVolume, 2, 12)),
     chronicleRole: raw.chronicleRole === "system" || raw.chronicleRole === "assistant" || raw.chronicleRole === "user" ? raw.chronicleRole : DEFAULT_SETTINGS.chronicleRole,
@@ -204,7 +206,7 @@ function normalizeTimeline(input, chatId) {
     active: Boolean(raw.active),
     paused: Boolean(raw.paused),
     revision: typeof raw.revision === "number" && Number.isFinite(raw.revision) ? Math.max(0, Math.floor(raw.revision)) : 0,
-    updateMode: raw.updateMode === "immediate" || raw.updateMode === "lagged" || raw.updateMode === "manual" ? raw.updateMode : "immediate",
+    updateMode: raw.updateMode === "immediate" || raw.updateMode === "lagged" || raw.updateMode === "windowed" || raw.updateMode === "manual" ? raw.updateMode : "immediate",
     updateLagTurns: typeof raw.updateLagTurns === "number" && Number.isFinite(raw.updateLagTurns) ? Math.max(0, Math.floor(raw.updateLagTurns)) : 0,
     events: Array.isArray(raw.events) ? raw.events : [],
     manualOverrides: Array.isArray(raw.manualOverrides) ? raw.manualOverrides : [],
@@ -1019,15 +1021,15 @@ function selectSealCandidate(timeline, rawMessages, settings, options) {
       endMessageIndex: slice[slice.length - 1].index_in_chat ?? 0
     };
   }
-  const sceneShiftIds = new Set(
-    timeline.events.filter((ev) => ev.kind === "scene_shift").map((ev) => ev.evidence.messageId)
-  );
+  const sceneShiftIds = settings.sealOnSceneShifts ? new Set(timeline.events.filter((ev) => ev.kind === "scene_shift").map((ev) => ev.evidence.messageId)) : /* @__PURE__ */ new Set();
   const maxIndex = Math.min(eligible.length, settings.maxChapterMessages);
   let boundaryCount = null;
-  for (let count = settings.minChapterMessages; count <= maxIndex; count += 1) {
-    const nextMsg = eligible[count];
-    if (nextMsg && sceneShiftIds.has(nextMsg.id)) {
-      boundaryCount = count;
+  if (sceneShiftIds.size > 0) {
+    for (let count = settings.minChapterMessages; count <= maxIndex; count += 1) {
+      const nextMsg = eligible[count];
+      if (nextMsg && sceneShiftIds.has(nextMsg.id)) {
+        boundaryCount = count;
+      }
     }
   }
   if (boundaryCount !== null) {
@@ -2813,8 +2815,15 @@ async function reconcileChat(userId, chatId, options) {
   try {
     timeline.health = "working";
     timeline.error = null;
+    const isWindowed = timeline.updateMode === "windowed" && !options?.forceSync && !options?.rebuild;
+    const windowCandidate = isWindowed ? selectSealCandidate(timeline, messages, settings) : null;
+    if (isWindowed && !windowCandidate) {
+      timeline.health = timeline.pendingMessageCount > 0 ? "waiting" : "ready";
+      await persistAndPublish(timeline, userId);
+      return;
+    }
     const lagMessages = timeline.updateMode === "lagged" && !options?.forceSync && !options?.rebuild ? Math.max(1, timeline.updateLagTurns) * 2 : 0;
-    const eligiblePending = lagMessages > 0 && report.pendingMessages.length > lagMessages ? report.pendingMessages.slice(0, report.pendingMessages.length - lagMessages) : lagMessages > 0 ? [] : report.pendingMessages;
+    const eligiblePending = isWindowed && windowCandidate ? report.pendingMessages.filter((m) => windowCandidate.messages.some((cm) => cm.id === m.id)) : lagMessages > 0 && report.pendingMessages.length > lagMessages ? report.pendingMessages.slice(0, report.pendingMessages.length - lagMessages) : lagMessages > 0 ? [] : report.pendingMessages;
     if (settings.autoExtractEvents && eligiblePending.length > 0 && !options?.forceSeal && !options?.forceConsolidate) {
       const batchSize = settings.extractionBatchSize;
       for (let i = 0; i < eligiblePending.length; i += batchSize) {
