@@ -4,9 +4,9 @@
 
 **Cache-native, event-sourced long-term memory & chronicle engine for Lumiverse.**
 
-[![Version](https://img.shields.io/badge/version-0.1.0-8b7cf6)](./spindle.json)
+[![Version](https://img.shields.io/badge/version-1.0.0-8b7cf6)](./spindle.json)
 [![Lumiverse](https://img.shields.io/badge/Lumiverse-%E2%89%A5%201.1.6-d4a35a)](https://github.com/prolix-oc/Lumiverse)
-[![Status](https://img.shields.io/badge/status-beta-6f9f78)](https://github.com/Archkr/Lumiverse-LumiMemory)
+[![Status](https://img.shields.io/badge/status-stable-6f9f78)](https://github.com/Archkr/Lumiverse-LumiMemory)
 
 *Compress thousands of turns without busting your KV cache, losing Chekhov's guns, or leaking secrets.*
 
@@ -108,7 +108,7 @@ flowchart TD
 | Requirement | Value |
 |---|---|
 | Lumiverse | `1.1.6` or newer (native multi-page Guide supported on current hosts) |
-| Extension version | `0.1.0` |
+| Extension version | `1.0.0` |
 | Essential permissions | `interceptor`, `generation`, `chat_mutation` |
 | Optional permissions | `chats`, `characters`, `personas`, `ui_panels`, `embeddings`, `world_books` |
 | Sidecar connection | Any saved Lumiverse connection (dedicated profile or active chat fallback) |

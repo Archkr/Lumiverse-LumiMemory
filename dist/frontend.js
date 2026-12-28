@@ -387,15 +387,26 @@ var LUMI_MEMORY_CSS = `
 
 /* Status & Notices */
 .lmem-notice {
-  display: flex;
-  align-items: flex-start;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
   gap: 8px;
-  padding: 9px 11px;
+  padding: 9px 10px;
   border-radius: var(--lmem-radius);
   border: 1px solid var(--lmem-line);
   background: var(--lmem-panel);
   color: var(--lmem-muted);
   font-size: 11px;
+}
+.lmem-notice-text { min-width: 0; overflow-wrap: anywhere; }
+.lmem-subpanel {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 10px 11px;
+  border: 1px solid var(--lmem-line);
+  border-radius: var(--lmem-radius);
+  background: var(--lmem-fill);
 }
 .lmem-notice-dot { width: 7px; height: 7px; margin-top: 5px; border-radius: 50%; flex: 0 0 auto; background: var(--lmem-accent); box-shadow: 0 0 0 3px var(--lmem-accent-muted); }
 .lmem-notice-success .lmem-notice-dot { background: var(--lmem-success); box-shadow: 0 0 0 3px color-mix(in srgb, var(--lmem-success) 14%, transparent); }
@@ -1044,7 +1055,8 @@ var ICONS = {
   upload: `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 10V2.5M5 5.5l3-3 3 3M2.5 12.5h11"/></svg>`,
   book: `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 3.2A1.7 1.7 0 0 1 4.2 1.5h9.3v11H4.2a1.7 1.7 0 0 0-1.7 1.7v-11z"/><path d="M2.5 12.5v1.7A1.3 1.3 0 0 0 3.8 15.5h9.7"/></svg>`,
   layers: `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.2l5.8 3-5.8 3-5.8-3 5.8-3z"/><path d="M2.2 8.2L8 11.2l5.8-3M2.2 11.2L8 14.2l5.8-3"/></svg>`,
-  zap: `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 1.8L3.4 9h4.2L7 14.2 12.6 7H8.4L9 1.8z"/></svg>`
+  zap: `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 1.8L3.4 9h4.2L7 14.2 12.6 7H8.4L9 1.8z"/></svg>`,
+  close: `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M4 4l8 8M12 4l-8 8"/></svg>`
 };
 function el(tag, className, text) {
   const node = document.createElement(tag);
@@ -2756,7 +2768,7 @@ ${c.summary}`)
     card2.append(
       renderSwitchControl(
         "Seal early at scene breaks",
-        draft.decisionsEnabled ? "Uses your Decision model (~50ms) to cut chapters cleanly between scenes instead of mid-dialogue." : "Cuts chapters between scenes instead of mid-dialogue. Turn off for strict fixed counts (or enable Decision model below for fast detection).",
+        draft.decisionsEnabled ? "Uses your Decision model (~50ms) to cut chapters cleanly between scenes instead of mid-dialogue." : "Cuts chapters between scenes instead of mid-dialogue. Turn off for strict fixed counts.",
         draft.sealOnSceneShifts,
         (v) => {
           draft.sealOnSceneShifts = v;
@@ -2766,23 +2778,14 @@ ${c.summary}`)
         }
       )
     );
-    view.append(card2);
     const perTurnMode = currentMode === "immediate" || currentMode === "lagged";
-    const showDecisionCard = draft.sealOnSceneShifts || perTurnMode;
-    if (showDecisionCard) {
-      const cardDec = el("div", "lmem-card");
-      const decHead = el("div", "lmem-card-head");
-      decHead.append(
-        el("span", "lmem-section-title", "Decision Model (Fast Gating Engine)"),
-        pill(draft.decisionsEnabled ? state.permissions.decisions ? "Active" : "Needs Permission" : "Optional", draft.decisionsEnabled ? state.permissions.decisions ? "good" : "warn" : "default")
-      );
+    if (draft.sealOnSceneShifts || perTurnMode) {
       const activeGatesSummary = [
         draft.sealOnSceneShifts ? "Scene-break detection" : null,
         perTurnMode && draft.decisionSkipFiller ? "Filler-turn skip" : null
       ].filter(Boolean);
       const decDesc = draft.sealOnSceneShifts && perTurnMode ? "Optional ~50ms classifier (Jev / Mercury Decide) that detects scene breaks and skips filler turns before calling the full sidecar LLM." : draft.sealOnSceneShifts ? "Optional ~50ms classifier (Jev / Mercury Decide) that detects clean scene breaks without running full sidecar LLM calls." : "Optional ~50ms classifier (Jev / Mercury Decide) that skips pure banter/filler turns before calling the full sidecar LLM.";
-      cardDec.append(
-        decHead,
+      card2.append(
         renderSwitchControl(
           "Use Decision model",
           decDesc,
@@ -2795,6 +2798,10 @@ ${c.summary}`)
         )
       );
       if (draft.decisionsEnabled) {
+        const sub = el("div", "lmem-subpanel");
+        if (!state.permissions.decisions) {
+          sub.append(pill("Grant 'decisions' permission in Lumiverse Extensions", "warn"));
+        }
         const decConnField = el("div", "lmem-field");
         decConnField.append(el("label", "lmem-label", "Decision Connection"));
         const decConnSlot = el("div", "lmem-control-slot");
@@ -2898,9 +2905,9 @@ ${c.summary}`)
             el("span", "lmem-hint", decisionTestResult.message)
           );
         }
-        cardDec.append(decConnField, decRow);
+        sub.append(decConnField, decRow);
         if (perTurnMode) {
-          cardDec.append(
+          sub.append(
             renderSwitchControl(
               "Skip filler turns",
               "Skips full sidecar LLM extraction on pure banter/atmosphere turns with no durable state change or verbatim anchor.",
@@ -2913,13 +2920,14 @@ ${c.summary}`)
             )
           );
         }
-        cardDec.append(
+        sub.append(
           el("div", "lmem-hint", `Active gates: ${activeGatesSummary.join(" + ") || "None"}.`),
           decTestRow
         );
+        card2.append(sub);
       }
-      view.append(cardDec);
     }
+    view.append(card2);
     const card3 = el("div", "lmem-card");
     card3.append(
       el("span", "lmem-section-title", "Memory Behavior"),
@@ -3092,12 +3100,30 @@ ${c.summary}`)
     }
     if (notice) {
       const box = el("div", `lmem-notice lmem-notice-${notice.tone}`);
-      box.append(el("span", "lmem-notice-dot"), el("span", void 0, notice.message));
+      box.append(
+        el("span", "lmem-notice-dot"),
+        el("span", "lmem-notice-text", notice.message),
+        iconBtn("close", "Dismiss notice", () => {
+          notice = null;
+          if (noticeTimer) {
+            clearTimeout(noticeTimer);
+            noticeTimer = null;
+          }
+          render();
+        }, "lmem-icon-btn-xs")
+      );
       root.append(box);
     }
     if (state?.timeline?.error) {
+      const errChatId = state.timeline.chatId;
       const errBox = el("div", "lmem-notice lmem-notice-error");
-      errBox.append(el("span", "lmem-notice-dot"), el("span", void 0, state.timeline.error));
+      errBox.append(
+        el("span", "lmem-notice-dot"),
+        el("span", "lmem-notice-text", state.timeline.error),
+        iconBtn("close", "Clear error", () => {
+          send({ type: "clear_error", chatId: errChatId });
+        }, "lmem-icon-btn-xs")
+      );
       root.append(errBox);
     }
     const tl = state?.timeline;

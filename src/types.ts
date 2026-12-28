@@ -1,5 +1,5 @@
 export const EXTENSION_ID = "lumi_memory" as const;
-export const EXTENSION_VERSION = "0.1.0" as const;
+export const EXTENSION_VERSION = "1.0.0" as const;
 export const SCHEMA_VERSION = 1 as const;
 
 export type LedgerUpdateMode = "immediate" | "lagged" | "windowed" | "manual";
@@ -449,6 +449,7 @@ export type FrontendToBackend =
   | { type: "activate"; chatId: string }
   | { type: "deactivate"; chatId: string }
   | { type: "pause"; chatId: string; paused: boolean }
+  | { type: "clear_error"; chatId: string }
   | { type: "set_update_policy"; chatId: string; mode: LedgerUpdateMode; lagTurns?: number }
   | { type: "sync_now"; chatId: string }
   | { type: "rebuild"; chatId: string }

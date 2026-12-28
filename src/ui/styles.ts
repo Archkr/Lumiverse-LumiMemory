@@ -229,15 +229,26 @@ export const LUMI_MEMORY_CSS = `
 
 /* Status & Notices */
 .lmem-notice {
-  display: flex;
-  align-items: flex-start;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
   gap: 8px;
-  padding: 9px 11px;
+  padding: 9px 10px;
   border-radius: var(--lmem-radius);
   border: 1px solid var(--lmem-line);
   background: var(--lmem-panel);
   color: var(--lmem-muted);
   font-size: 11px;
+}
+.lmem-notice-text { min-width: 0; overflow-wrap: anywhere; }
+.lmem-subpanel {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 10px 11px;
+  border: 1px solid var(--lmem-line);
+  border-radius: var(--lmem-radius);
+  background: var(--lmem-fill);
 }
 .lmem-notice-dot { width: 7px; height: 7px; margin-top: 5px; border-radius: 50%; flex: 0 0 auto; background: var(--lmem-accent); box-shadow: 0 0 0 3px var(--lmem-accent-muted); }
 .lmem-notice-success .lmem-notice-dot { background: var(--lmem-success); box-shadow: 0 0 0 3px color-mix(in srgb, var(--lmem-success) 14%, transparent); }

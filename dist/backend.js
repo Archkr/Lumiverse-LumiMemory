@@ -1,6 +1,6 @@
 // src/types.ts
 var EXTENSION_ID = "lumi_memory";
-var EXTENSION_VERSION = "0.1.0";
+var EXTENSION_VERSION = "1.0.0";
 var SCHEMA_VERSION = 1;
 
 // src/engine.ts
@@ -3831,6 +3831,17 @@ spindle.onFrontendMessage(async (payload, userId) => {
         await persistAndPublish(timeline, userId);
       });
       if (!msg.paused) scheduleReconcile(userId, chatId, 50);
+      return;
+    }
+    if (msg.type === "clear_error") {
+      await enqueue(userId, chatId, async () => {
+        const timeline = await getTimeline(chatId, userId);
+        timeline.error = null;
+        if (timeline.health === "error") {
+          timeline.health = timeline.paused ? "paused" : timeline.pendingMessageCount > 0 ? "waiting" : "ready";
+        }
+        await persistAndPublish(timeline, userId);
+      });
       return;
     }
     if (msg.type === "set_update_policy") {

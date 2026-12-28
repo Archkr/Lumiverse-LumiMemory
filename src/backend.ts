@@ -1250,6 +1250,22 @@ spindle.onFrontendMessage(async (payload, userId) => {
       return;
     }
 
+    if (msg.type === "clear_error") {
+      await enqueue(userId, chatId, async () => {
+        const timeline = await getTimeline(chatId, userId);
+        timeline.error = null;
+        if (timeline.health === "error") {
+          timeline.health = timeline.paused
+            ? "paused"
+            : timeline.pendingMessageCount > 0
+              ? "waiting"
+              : "ready";
+        }
+        await persistAndPublish(timeline, userId);
+      });
+      return;
+    }
+
     if (msg.type === "set_update_policy") {
       await enqueue(userId, chatId, async () => {
         const timeline = await getTimeline(chatId, userId);
