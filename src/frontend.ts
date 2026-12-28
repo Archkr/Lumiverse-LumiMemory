@@ -15,6 +15,7 @@ import type {
   ManualItemKind,
   PromptCompilationPreview,
 } from "./types";
+import { formatAnchorQuote } from "./engine";
 import { LUMI_MEMORY_GUIDE } from "./ui/guide";
 import { LUMI_MEMORY_CSS } from "./ui/styles";
 
@@ -935,10 +936,10 @@ export function setup(ctx: SpindleFrontendContext): () => void {
     sceneCard.append(sceneHead);
     const sc = tl.reduced.scene;
     if (sc.location || sc.timeCue || sc.presentCast.length > 0 || sc.mood) {
-      const meta = el("div", "lmem-item-meta");
-      if (sc.location) meta.append(pill(sc.location));
-      if (sc.timeCue) meta.append(pill(sc.timeCue));
-      if (sc.mood) meta.append(pill(sc.mood, "accent"));
+      const meta = el("div", "lmem-scene-meta");
+      if (sc.location) meta.append(el("span", "lmem-scene-pill", sc.location));
+      if (sc.timeCue) meta.append(el("span", "lmem-scene-pill", sc.timeCue));
+      if (sc.mood) meta.append(el("span", "lmem-scene-pill lmem-pill-accent", sc.mood));
       if (meta.childElementCount > 0) sceneCard.append(meta);
       if (sc.presentCast.length > 0) {
         const rail = el("div", "lmem-cast-rail");
@@ -971,7 +972,7 @@ export function setup(ctx: SpindleFrontendContext): () => void {
         meta.append(el("span", "lmem-mini-badge accent", anchor.kind));
         if (anchor.pinned) meta.append(el("span", "lmem-mini-badge good", "pinned"));
         if (anchor.entities.length > 0) meta.append(el("span", undefined, anchor.entities.join(" · ")));
-        main.append(meta, el("div", "lmem-quote", `"${anchor.quote}"`));
+        main.append(meta, el("div", "lmem-quote", formatAnchorQuote(anchor.quote)));
         if (anchor.note) main.append(el("div", "lmem-hint", anchor.note));
 
         const rail = el("div", "lmem-item-rail");
@@ -1457,7 +1458,7 @@ export function setup(ctx: SpindleFrontendContext): () => void {
       ),
     );
     const dbgLines = [
-      ...dbg.includedAnchors.map((a) => `[anchor score=${a.score}] "${a.quote}"`),
+      ...dbg.includedAnchors.map((a) => `[anchor score=${a.score}] ${formatAnchorQuote(a.quote)}`),
       ...dbg.includedSecrets.map((s) => `[secret score=${s.score}] ${s.summary} (known: ${s.knownBy.join(", ")})`),
       ...dbg.includedThreads.map((t) => `[thread score=${t.score}] ${t.title}`),
       ...dbg.includedRelations.map((r) => `[relation score=${r.score}] ${r.label}`),

@@ -130,6 +130,7 @@ export const LUMI_MEMORY_CSS = `
   display: inline-flex;
   align-items: center;
   gap: 4px;
+  max-width: 100%;
   padding: 2px 7px;
   border-radius: 999px;
   border: 1px solid var(--lmem-line);
@@ -138,6 +139,28 @@ export const LUMI_MEMORY_CSS = `
   font-size: 9.5px;
   font-weight: 700;
   white-space: nowrap;
+}
+.lmem-scene-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  align-items: flex-start;
+  min-width: 0;
+}
+.lmem-scene-pill {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  padding: 3px 9px;
+  border-radius: 10px;
+  border: 1px solid var(--lmem-line);
+  background: var(--lmem-fill);
+  color: var(--lmem-muted);
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1.38;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 .lmem-pill-good { color: var(--lmem-success); border-color: color-mix(in srgb, var(--lmem-success) 35%, var(--lmem-line)); background: color-mix(in srgb, var(--lmem-success) 10%, transparent); }
 .lmem-pill-accent { color: var(--lmem-accent); border-color: color-mix(in srgb, var(--lmem-accent) 36%, var(--lmem-line)); background: var(--lmem-accent-muted); }
@@ -335,6 +358,7 @@ export const LUMI_MEMORY_CSS = `
 /* View & Cards */
 .lmem-view { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .lmem-card {
+  min-width: 0;
   padding: 12px 13px;
   border: 1px solid var(--lmem-line);
   border-radius: var(--lmem-radius-lg);
@@ -405,12 +429,14 @@ export const LUMI_MEMORY_CSS = `
   display: inline-flex;
   align-items: center;
   gap: 5px;
+  max-width: 100%;
   padding: 3px 8px 3px 4px;
   border: 1px solid var(--lmem-line);
   border-radius: 999px;
   background: var(--lmem-fill);
   font-size: 11px;
   font-weight: 600;
+  overflow-wrap: anywhere;
 }
 .lmem-cast-avatar {
   width: 18px;
@@ -517,6 +543,7 @@ export const LUMI_MEMORY_CSS = `
   font-style: italic;
   font-size: 12px;
   line-height: 1.5;
+  overflow-wrap: anywhere;
 }
 
 .lmem-epistemic-box {

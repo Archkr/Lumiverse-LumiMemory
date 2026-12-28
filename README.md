@@ -376,7 +376,7 @@ bun run build       # esbuild -> dist/backend.js + dist/frontend.js
 bun run verify      # typecheck + test + build
 ```
 
-The test suite (`src/engine.test.ts`, `src/compiler.test.ts`, `src/controller.test.ts`, `src/decisions.test.ts` - 14 tests total) includes a deterministic **200-turn replay benchmark** that verifies:
+The test suite (`src/engine.test.ts`, `src/compiler.test.ts`, `src/controller.test.ts`, `src/decisions.test.ts` - 16 tests total) includes a deterministic **200-turn replay benchmark** that verifies:
 - **100%** prior-prefix preservation across non-seal turns (`late_tail` KV cache stability)
 - **>80%** token compression over raw history across multi-Arc rollups
 - **100%** verbatim recall of a 150+ turn-old Chekhov's gun anchor and open thread

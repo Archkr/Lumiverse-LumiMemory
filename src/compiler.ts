@@ -1,5 +1,5 @@
 import type { InterceptorBreakdownEntryDTO, LlmMessageDTO } from "lumiverse-spindle-types";
-import { estimateTokens, normalizeNameKey, stableHash, uniqueStrings } from "./engine";
+import { estimateTokens, formatAnchorQuote, normalizeNameKey, stableHash, uniqueStrings } from "./engine";
 import type {
   ArcRecord,
   ChapterRecord,
@@ -322,7 +322,7 @@ export function buildDynamicRecallBlock(input: {
     const sectionLines: string[] = [];
     for (const { item, score } of scoredAnchors) {
       const note = item.note ? ` (${item.note})` : "";
-      const line = `- [${item.kind}] "${item.quote}"${note}`;
+      const line = `- [${item.kind}] ${formatAnchorQuote(item.quote)}${note}`;
       if (usedTokens + estimateTokens(line) + (sectionLines.length === 0 ? 6 : 0) > budget) break;
       sectionLines.push(line);
       usedTokens += estimateTokens(line);

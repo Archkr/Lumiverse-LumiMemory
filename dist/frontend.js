@@ -1,3 +1,46 @@
+// src/engine.ts
+function cleanAnchorQuote(raw) {
+  let s = raw.trim();
+  while (s.length >= 2) {
+    const first = s[0];
+    const last = s[s.length - 1];
+    const isPair = first === '"' && last === '"' || first === "\u201C" && last === "\u201D" || first === "'" && last === "'";
+    if (!isPair) break;
+    const inner = s.slice(1, -1).trim();
+    if (!inner) break;
+    let depth = 0;
+    let wrapsWhole = true;
+    for (let i = 0; i < s.length; i += 1) {
+      const ch = s[i];
+      if (first === last) {
+        if (ch === first) depth = depth === 0 ? 1 : 0;
+      } else {
+        if (ch === first) depth += 1;
+        else if (ch === last) depth = Math.max(0, depth - 1);
+      }
+      if (depth === 0 && i < s.length - 1) {
+        wrapsWhole = false;
+        break;
+      }
+    }
+    if (!wrapsWhole) {
+      if (s.startsWith('""') && s.endsWith('""') || s.startsWith("\u201C\u201C") && s.endsWith("\u201D\u201D")) {
+        s = s.slice(1, -1).trim();
+        continue;
+      }
+      break;
+    }
+    s = inner;
+  }
+  return s;
+}
+function formatAnchorQuote(raw) {
+  const cleaned = cleanAnchorQuote(raw);
+  if (!cleaned) return "";
+  const alreadyQuoted = cleaned.startsWith('"') && cleaned.endsWith('"') || cleaned.startsWith("\u201C") && cleaned.endsWith("\u201D");
+  return alreadyQuoted ? cleaned : `"${cleaned}"`;
+}
+
 // src/ui/guide.ts
 var LUMI_MEMORY_GUIDE = {
   title: "LumiMemory Guide",
@@ -291,6 +334,7 @@ var LUMI_MEMORY_CSS = `
   display: inline-flex;
   align-items: center;
   gap: 4px;
+  max-width: 100%;
   padding: 2px 7px;
   border-radius: 999px;
   border: 1px solid var(--lmem-line);
@@ -299,6 +343,28 @@ var LUMI_MEMORY_CSS = `
   font-size: 9.5px;
   font-weight: 700;
   white-space: nowrap;
+}
+.lmem-scene-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  align-items: flex-start;
+  min-width: 0;
+}
+.lmem-scene-pill {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  padding: 3px 9px;
+  border-radius: 10px;
+  border: 1px solid var(--lmem-line);
+  background: var(--lmem-fill);
+  color: var(--lmem-muted);
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1.38;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 .lmem-pill-good { color: var(--lmem-success); border-color: color-mix(in srgb, var(--lmem-success) 35%, var(--lmem-line)); background: color-mix(in srgb, var(--lmem-success) 10%, transparent); }
 .lmem-pill-accent { color: var(--lmem-accent); border-color: color-mix(in srgb, var(--lmem-accent) 36%, var(--lmem-line)); background: var(--lmem-accent-muted); }
@@ -496,6 +562,7 @@ var LUMI_MEMORY_CSS = `
 /* View & Cards */
 .lmem-view { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .lmem-card {
+  min-width: 0;
   padding: 12px 13px;
   border: 1px solid var(--lmem-line);
   border-radius: var(--lmem-radius-lg);
@@ -566,12 +633,14 @@ var LUMI_MEMORY_CSS = `
   display: inline-flex;
   align-items: center;
   gap: 5px;
+  max-width: 100%;
   padding: 3px 8px 3px 4px;
   border: 1px solid var(--lmem-line);
   border-radius: 999px;
   background: var(--lmem-fill);
   font-size: 11px;
   font-weight: 600;
+  overflow-wrap: anywhere;
 }
 .lmem-cast-avatar {
   width: 18px;
@@ -678,6 +747,7 @@ var LUMI_MEMORY_CSS = `
   font-style: italic;
   font-size: 12px;
   line-height: 1.5;
+  overflow-wrap: anywhere;
 }
 
 .lmem-epistemic-box {
@@ -1834,10 +1904,10 @@ function setup(ctx) {
     sceneCard.append(sceneHead);
     const sc = tl.reduced.scene;
     if (sc.location || sc.timeCue || sc.presentCast.length > 0 || sc.mood) {
-      const meta = el("div", "lmem-item-meta");
-      if (sc.location) meta.append(pill(sc.location));
-      if (sc.timeCue) meta.append(pill(sc.timeCue));
-      if (sc.mood) meta.append(pill(sc.mood, "accent"));
+      const meta = el("div", "lmem-scene-meta");
+      if (sc.location) meta.append(el("span", "lmem-scene-pill", sc.location));
+      if (sc.timeCue) meta.append(el("span", "lmem-scene-pill", sc.timeCue));
+      if (sc.mood) meta.append(el("span", "lmem-scene-pill lmem-pill-accent", sc.mood));
       if (meta.childElementCount > 0) sceneCard.append(meta);
       if (sc.presentCast.length > 0) {
         const rail = el("div", "lmem-cast-rail");
@@ -1868,7 +1938,7 @@ function setup(ctx) {
         meta.append(el("span", "lmem-mini-badge accent", anchor.kind));
         if (anchor.pinned) meta.append(el("span", "lmem-mini-badge good", "pinned"));
         if (anchor.entities.length > 0) meta.append(el("span", void 0, anchor.entities.join(" \xB7 ")));
-        main.append(meta, el("div", "lmem-quote", `"${anchor.quote}"`));
+        main.append(meta, el("div", "lmem-quote", formatAnchorQuote(anchor.quote)));
         if (anchor.note) main.append(el("div", "lmem-hint", anchor.note));
         const rail = el("div", "lmem-item-rail");
         rail.append(
@@ -2293,7 +2363,7 @@ ${c.summary}`)
       )
     );
     const dbgLines = [
-      ...dbg.includedAnchors.map((a) => `[anchor score=${a.score}] "${a.quote}"`),
+      ...dbg.includedAnchors.map((a) => `[anchor score=${a.score}] ${formatAnchorQuote(a.quote)}`),
       ...dbg.includedSecrets.map((s) => `[secret score=${s.score}] ${s.summary} (known: ${s.knownBy.join(", ")})`),
       ...dbg.includedThreads.map((t) => `[thread score=${t.score}] ${t.title}`),
       ...dbg.includedRelations.map((r) => `[relation score=${r.score}] ${r.label}`),

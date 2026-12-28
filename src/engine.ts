@@ -109,6 +109,63 @@ export function uniqueStrings(values: readonly string[]): string[] {
   return out;
 }
 
+/**
+ * Strips redundant outer wrapping quotes from verbatim anchor quotes while
+ * preserving internal dialogue quotation marks (e.g. `"A," he said. "B."`).
+ */
+export function cleanAnchorQuote(raw: string): string {
+  let s = raw.trim();
+  while (s.length >= 2) {
+    const first = s[0];
+    const last = s[s.length - 1];
+    const isPair =
+      (first === '"' && last === '"') ||
+      (first === "\u201c" && last === "\u201d") ||
+      (first === "'" && last === "'");
+    if (!isPair) break;
+    const inner = s.slice(1, -1).trim();
+    if (!inner) break;
+
+    let depth = 0;
+    let wrapsWhole = true;
+    for (let i = 0; i < s.length; i += 1) {
+      const ch = s[i];
+      if (first === last) {
+        if (ch === first) depth = depth === 0 ? 1 : 0;
+      } else {
+        if (ch === first) depth += 1;
+        else if (ch === last) depth = Math.max(0, depth - 1);
+      }
+      if (depth === 0 && i < s.length - 1) {
+        wrapsWhole = false;
+        break;
+      }
+    }
+
+    if (!wrapsWhole) {
+      if (
+        (s.startsWith('""') && s.endsWith('""')) ||
+        (s.startsWith("\u201c\u201c") && s.endsWith("\u201d\u201d"))
+      ) {
+        s = s.slice(1, -1).trim();
+        continue;
+      }
+      break;
+    }
+    s = inner;
+  }
+  return s;
+}
+
+export function formatAnchorQuote(raw: string): string {
+  const cleaned = cleanAnchorQuote(raw);
+  if (!cleaned) return "";
+  const alreadyQuoted =
+    (cleaned.startsWith('"') && cleaned.endsWith('"')) ||
+    (cleaned.startsWith("\u201c") && cleaned.endsWith("\u201d"));
+  return alreadyQuoted ? cleaned : `"${cleaned}"`;
+}
+
 export function normalizeNameKey(value: string): string {
   return value.trim().toLocaleLowerCase().replace(/\s+/g, " ");
 }
@@ -650,7 +707,7 @@ function applyEventToState(state: ReducedLedgerState, event: LedgerEvent): void 
     }
     case "add_anchor": {
       const id = asStr(p.id) || event.targetId || `anchor:${event.id}`;
-      const quote = asStr(p.quote);
+      const quote = cleanAnchorQuote(asStr(p.quote));
       if (!quote) return;
       state.anchors[id] = {
         id,

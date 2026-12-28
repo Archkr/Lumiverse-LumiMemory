@@ -77,6 +77,47 @@ function uniqueStrings(values) {
   }
   return out;
 }
+function cleanAnchorQuote(raw) {
+  let s = raw.trim();
+  while (s.length >= 2) {
+    const first = s[0];
+    const last = s[s.length - 1];
+    const isPair = first === '"' && last === '"' || first === "\u201C" && last === "\u201D" || first === "'" && last === "'";
+    if (!isPair) break;
+    const inner = s.slice(1, -1).trim();
+    if (!inner) break;
+    let depth = 0;
+    let wrapsWhole = true;
+    for (let i = 0; i < s.length; i += 1) {
+      const ch = s[i];
+      if (first === last) {
+        if (ch === first) depth = depth === 0 ? 1 : 0;
+      } else {
+        if (ch === first) depth += 1;
+        else if (ch === last) depth = Math.max(0, depth - 1);
+      }
+      if (depth === 0 && i < s.length - 1) {
+        wrapsWhole = false;
+        break;
+      }
+    }
+    if (!wrapsWhole) {
+      if (s.startsWith('""') && s.endsWith('""') || s.startsWith("\u201C\u201C") && s.endsWith("\u201D\u201D")) {
+        s = s.slice(1, -1).trim();
+        continue;
+      }
+      break;
+    }
+    s = inner;
+  }
+  return s;
+}
+function formatAnchorQuote(raw) {
+  const cleaned = cleanAnchorQuote(raw);
+  if (!cleaned) return "";
+  const alreadyQuoted = cleaned.startsWith('"') && cleaned.endsWith('"') || cleaned.startsWith("\u201C") && cleaned.endsWith("\u201D");
+  return alreadyQuoted ? cleaned : `"${cleaned}"`;
+}
 function normalizeNameKey(value) {
   return value.trim().toLocaleLowerCase().replace(/\s+/g, " ");
 }
@@ -501,7 +542,7 @@ function applyEventToState(state, event) {
     }
     case "add_anchor": {
       const id = asStr(p.id) || event.targetId || `anchor:${event.id}`;
-      const quote = asStr(p.quote);
+      const quote = cleanAnchorQuote(asStr(p.quote));
       if (!quote) return;
       state.anchors[id] = {
         id,
@@ -1382,7 +1423,7 @@ function buildDynamicRecallBlock(input) {
     const sectionLines = [];
     for (const { item, score } of scoredAnchors) {
       const note = item.note ? ` (${item.note})` : "";
-      const line = `- [${item.kind}] "${item.quote}"${note}`;
+      const line = `- [${item.kind}] ${formatAnchorQuote(item.quote)}${note}`;
       if (usedTokens + estimateTokens(line) + (sectionLines.length === 0 ? 6 : 0) > budget) break;
       sectionLines.push(line);
       usedTokens += estimateTokens(line);
@@ -1738,10 +1779,16 @@ var VALID_EVENT_KINDS = /* @__PURE__ */ new Set([
 ]);
 var rpmHistory = /* @__PURE__ */ new Map();
 var adaptiveLowEffortModels = /* @__PURE__ */ new Set();
+var plainJsonOnlyModels = /* @__PURE__ */ new Set();
 function isReasoningOffUnsupportedError(error) {
   const msg = error instanceof Error ? error.message : String(error);
   const lower = msg.toLocaleLowerCase();
   return lower.includes("thinking.type.disabled") || lower.includes("thinking") && lower.includes("adaptive") || lower.includes("disabled") && lower.includes("not supported") && lower.includes("thinking");
+}
+function isToolCallFailureError(error) {
+  const msg = error instanceof Error ? error.message : String(error);
+  const lower = msg.toLocaleLowerCase();
+  return lower.includes("tool call") || lower.includes("tool_call") || lower.includes("tool use") || lower.includes("tool_use") || lower.includes("function_call") || lower.includes("function call") || lower.includes("tools") && (lower.includes("not supported") || lower.includes("unsupported") || lower.includes("invalid") || lower.includes("malformed"));
 }
 function isAbortError(error) {
   return Boolean(error && typeof error === "object" && "name" in error && error.name === "AbortError");
@@ -1855,64 +1902,95 @@ async function runStructuredQuietCall(input) {
   input.signal?.addEventListener("abort", onParentAbort, { once: true });
   try {
     const modelKey = `${conn.provider ?? ""}:${conn.model ?? ""}`;
-    const makePayload = (reasoningOverride) => ({
+    const makePayload = (reasoningOverride, includeTools2) => ({
       type: "quiet",
       messages: [
-        { role: "system", content: input.systemPrompt },
+        {
+          role: "system",
+          content: includeTools2 ? input.systemPrompt : `${input.systemPrompt}
+
+IMPORTANT: Do NOT call any tools or functions. Respond with ONLY one valid JSON object (no markdown fences, no commentary) matching this JSON schema:
+${JSON.stringify(input.schema)}`
+        },
         { role: "user", content: input.userPrompt }
       ],
       parameters: {
         temperature: input.settings.controllerTemperature,
         model: input.settings.controllerModel.trim() || ""
       },
-      tools: [
-        {
-          name: input.toolName,
-          description: input.toolDescription,
-          parameters: input.schema
-        }
-      ],
+      ...includeTools2 ? {
+        tools: [
+          {
+            name: input.toolName,
+            description: input.toolDescription,
+            parameters: input.schema
+          }
+        ]
+      } : {},
       ...reasoningOverride ? { reasoning: reasoningOverride } : {},
       ...conn.id ? { connection_id: conn.id } : {},
       ...input.chatId ? { chat_id: input.chatId } : {},
       userId: input.userId,
       signal: timeoutCtrl.signal
     });
-    const initialReasoning = !input.settings.disableControllerReasoning ? void 0 : adaptiveLowEffortModels.has(modelKey) ? { source: "custom", apiReasoning: true, effort: "low" } : { source: "off" };
-    let response;
-    try {
-      response = await spindle.generate.quiet(
-        makePayload(initialReasoning)
-      );
-    } catch (firstErr) {
-      if (initialReasoning?.source === "off" && isReasoningOffUnsupportedError(firstErr)) {
-        adaptiveLowEffortModels.add(modelKey);
+    let reasoningMode = !input.settings.disableControllerReasoning ? void 0 : adaptiveLowEffortModels.has(modelKey) ? { source: "custom", apiReasoning: true, effort: "low" } : { source: "off" };
+    let includeTools = !plainJsonOnlyModels.has(modelKey);
+    let lastResponse = null;
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      let response;
+      try {
         response = await spindle.generate.quiet(
-          makePayload({ source: "custom", apiReasoning: true, effort: "low" })
+          makePayload(reasoningMode, includeTools)
         );
-      } else {
-        throw firstErr;
+      } catch (err) {
+        if (isAbortError(err)) throw err;
+        if (reasoningMode?.source === "off" && isReasoningOffUnsupportedError(err)) {
+          adaptiveLowEffortModels.add(modelKey);
+          reasoningMode = { source: "custom", apiReasoning: true, effort: "low" };
+          continue;
+        }
+        if (includeTools && isToolCallFailureError(err)) {
+          plainJsonOnlyModels.add(modelKey);
+          includeTools = false;
+          continue;
+        }
+        throw err;
       }
+      lastResponse = response;
+      const obj = asObject(response);
+      const content = sanitizeControllerText(asText(obj.content));
+      const reasoning = sanitizeControllerText(asText(obj.reasoning));
+      const toolCalls = (Array.isArray(obj.tool_calls) ? obj.tool_calls : []).map(asObject);
+      const matchingTool = toolCalls.find((call) => asText(call.name) === input.toolName && Object.keys(asObject(call.args)).length > 0);
+      const toolArgs = matchingTool ? asObject(matchingTool.args) : null;
+      const contentParsed = toolArgs ? null : parseJsonValue(content);
+      const reasoningParsed = toolArgs || contentParsed !== null ? null : parseJsonValue(reasoning);
+      const parsed = toolArgs ?? contentParsed ?? reasoningParsed;
+      if (parsed === null && includeTools) {
+        includeTools = false;
+        continue;
+      }
+      const structuredSource = toolArgs ? "tool" : contentParsed !== null ? "content_json" : reasoningParsed !== null ? "reasoning_json" : "none";
+      const usage = asObject(obj.usage);
+      const inputTokens = typeof usage.prompt_tokens === "number" && Number.isFinite(usage.prompt_tokens) ? Math.max(0, Math.round(usage.prompt_tokens)) : null;
+      return {
+        parsed,
+        raw: toolArgs ? JSON.stringify(toolArgs) : content || reasoning,
+        provider: conn.provider,
+        model: conn.model,
+        structuredSource,
+        inputTokens,
+        durationMs: Date.now() - startedAt
+      };
     }
-    const obj = asObject(response);
-    const content = sanitizeControllerText(asText(obj.content));
-    const reasoning = sanitizeControllerText(asText(obj.reasoning));
-    const toolCalls = (Array.isArray(obj.tool_calls) ? obj.tool_calls : []).map(asObject);
-    const matchingTool = toolCalls.find((call) => asText(call.name) === input.toolName && Object.keys(asObject(call.args)).length > 0);
-    const toolArgs = matchingTool ? asObject(matchingTool.args) : null;
-    const contentParsed = toolArgs ? null : parseJsonValue(content);
-    const reasoningParsed = toolArgs || contentParsed !== null ? null : parseJsonValue(reasoning);
-    const parsed = toolArgs ?? contentParsed ?? reasoningParsed;
-    const structuredSource = toolArgs ? "tool" : contentParsed !== null ? "content_json" : reasoningParsed !== null ? "reasoning_json" : "none";
-    const usage = asObject(obj.usage);
-    const inputTokens = typeof usage.prompt_tokens === "number" && Number.isFinite(usage.prompt_tokens) ? Math.max(0, Math.round(usage.prompt_tokens)) : null;
+    const fallbackObj = asObject(lastResponse);
     return {
-      parsed,
-      raw: toolArgs ? JSON.stringify(toolArgs) : content || reasoning,
+      parsed: null,
+      raw: sanitizeControllerText(asText(fallbackObj.content)),
       provider: conn.provider,
       model: conn.model,
-      structuredSource,
-      inputTokens,
+      structuredSource: "none",
+      inputTokens: null,
       durationMs: Date.now() - startedAt
     };
   } finally {

@@ -1,11 +1,14 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
+  extractLedgerEvents,
   normalizeArcOutput,
   normalizeChapterOutput,
   normalizeExtractionEvents,
   parseJsonValue,
+  resetControllerCompatibilityCaches,
   sanitizeControllerText,
 } from "./controller";
+import { cleanAnchorQuote, createTimeline, DEFAULT_SETTINGS, formatAnchorQuote } from "./engine";
 import type { ChatMessageLike } from "./types";
 
 describe("Controller Parsing & Reconciliation Validation", () => {
@@ -73,5 +76,71 @@ Sure! Here is the structured JSON output:
       title: "Arc 2",
       summary: "The vault fell open and war began.",
     });
+  });
+
+  it("falls back automatically to plain JSON when a provider throws a malformed tool call error", async () => {
+    resetControllerCompatibilityCaches();
+    const calls: Array<{ tools?: unknown }> = [];
+    const quiet = vi.fn(async (req: { tools?: unknown }) => {
+      calls.push({ tools: req.tools });
+      if (req.tools) {
+        throw new Error("NanoGPT stream failed: Partial response received, but the final tool call was malformed and was not executed.");
+      }
+      return {
+        content: JSON.stringify({
+          events: [
+            {
+              kind: "add_fact",
+              messageId: "m1",
+              targetId: null,
+              excerpt: "met at the bar",
+              payload: { text: "Kohaku and Haruhime met at the Hostess of Fertility.", category: "event", entities: ["Kohaku", "Haruhime"] },
+            },
+          ],
+        }),
+      };
+    });
+
+    (globalThis as Record<string, unknown>).spindle = {
+      connections: {
+        get: async () => ({ id: "c-nano", provider: "nanogpt", model: "glm-5" }),
+        list: async () => [],
+      },
+      generate: { quiet },
+    };
+
+    const timeline = createTimeline("chat-nano");
+    const batch: ChatMessageLike[] = [
+      { id: "m1", index_in_chat: 0, role: "assistant", name: "Narrator", content: "Kohaku met Haruhime at the Hostess of Fertility." },
+    ];
+    const settings = { ...DEFAULT_SETTINGS, controllerConnectionId: "c-nano" };
+
+    const first = await extractLedgerEvents({ userId: "u1", chatId: "chat-nano", timeline, batch, settings });
+    expect(first.run.ok).toBe(true);
+    expect(first.run.structuredSource).toBe("content_json");
+    expect(first.events).toHaveLength(1);
+    expect(calls).toHaveLength(2);
+    expect(calls[0].tools).toBeDefined();
+    expect(calls[1].tools).toBeUndefined();
+
+    // Second call on the same provider+model should skip tools immediately via cache.
+    const second = await extractLedgerEvents({ userId: "u1", chatId: "chat-nano", timeline, batch, settings });
+    expect(second.run.ok).toBe(true);
+    expect(calls).toHaveLength(3);
+    expect(calls[2].tools).toBeUndefined();
+  });
+
+  it("cleans redundant outer quotes on verbatim anchors without breaking internal dialogue quotes", () => {
+    expect(formatAnchorQuote('"Second time I step over it, I get to pet it."')).toBe(
+      '"Second time I step over it, I get to pet it."',
+    );
+    expect(formatAnchorQuote('""*Argentum*," he breathed. ... "That\'s half of a very good joke.""')).toBe(
+      '"*Argentum*," he breathed. ... "That\'s half of a very good joke."',
+    );
+    expect(formatAnchorQuote('"*Argentum*," he breathed. ... "That\'s half of a very good joke."')).toBe(
+      '"*Argentum*," he breathed. ... "That\'s half of a very good joke."',
+    );
+    expect(cleanAnchorQuote('"Silver locket"')).toBe("Silver locket");
+    expect(formatAnchorQuote("Silver locket")).toBe('"Silver locket"');
   });
 });

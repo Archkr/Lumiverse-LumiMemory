@@ -35,6 +35,13 @@ const VALID_EVENT_KINDS = new Set<LedgerEventKind>([
 const rpmHistory = new Map<string, number[]>();
 /** Models/providers that reject `thinking.type.disabled` and require `effort: "low"` adaptive thinking. */
 const adaptiveLowEffortModels = new Set<string>();
+/** Models/providers whose streaming tool-calling is flaky or unsupported; use plain JSON output instead. */
+const plainJsonOnlyModels = new Set<string>();
+
+export function resetControllerCompatibilityCaches(): void {
+  adaptiveLowEffortModels.clear();
+  plainJsonOnlyModels.clear();
+}
 
 function isReasoningOffUnsupportedError(error: unknown): boolean {
   const msg = error instanceof Error ? error.message : String(error);
@@ -43,6 +50,24 @@ function isReasoningOffUnsupportedError(error: unknown): boolean {
     lower.includes("thinking.type.disabled") ||
     (lower.includes("thinking") && lower.includes("adaptive")) ||
     (lower.includes("disabled") && lower.includes("not supported") && lower.includes("thinking"))
+  );
+}
+
+function isToolCallFailureError(error: unknown): boolean {
+  const msg = error instanceof Error ? error.message : String(error);
+  const lower = msg.toLocaleLowerCase();
+  return (
+    lower.includes("tool call") ||
+    lower.includes("tool_call") ||
+    lower.includes("tool use") ||
+    lower.includes("tool_use") ||
+    lower.includes("function_call") ||
+    lower.includes("function call") ||
+    (lower.includes("tools") &&
+      (lower.includes("not supported") ||
+        lower.includes("unsupported") ||
+        lower.includes("invalid") ||
+        lower.includes("malformed")))
   );
 }
 
@@ -207,23 +232,35 @@ async function runStructuredQuietCall(input: {
 
   try {
     const modelKey = `${conn.provider ?? ""}:${conn.model ?? ""}`;
-    const makePayload = (reasoningOverride?: { source: "off" } | { source: "custom"; apiReasoning: true; effort: "low" }) => ({
+    const makePayload = (
+      reasoningOverride: { source: "off" } | { source: "custom"; apiReasoning: true; effort: "low" } | undefined,
+      includeTools: boolean,
+    ) => ({
       type: "quiet",
       messages: [
-        { role: "system", content: input.systemPrompt },
+        {
+          role: "system",
+          content: includeTools
+            ? input.systemPrompt
+            : `${input.systemPrompt}\n\nIMPORTANT: Do NOT call any tools or functions. Respond with ONLY one valid JSON object (no markdown fences, no commentary) matching this JSON schema:\n${JSON.stringify(input.schema)}`,
+        },
         { role: "user", content: input.userPrompt },
       ],
       parameters: {
         temperature: input.settings.controllerTemperature,
         model: input.settings.controllerModel.trim() || "",
       },
-      tools: [
-        {
-          name: input.toolName,
-          description: input.toolDescription,
-          parameters: input.schema,
-        },
-      ],
+      ...(includeTools
+        ? {
+            tools: [
+              {
+                name: input.toolName,
+                description: input.toolDescription,
+                parameters: input.schema,
+              },
+            ],
+          }
+        : {}),
       ...(reasoningOverride ? { reasoning: reasoningOverride } : {}),
       ...(conn.id ? { connection_id: conn.id } : {}),
       ...(input.chatId ? { chat_id: input.chatId } : {}),
@@ -231,58 +268,85 @@ async function runStructuredQuietCall(input: {
       signal: timeoutCtrl.signal,
     });
 
-    const initialReasoning = !input.settings.disableControllerReasoning
-      ? undefined
-      : adaptiveLowEffortModels.has(modelKey)
-        ? ({ source: "custom", apiReasoning: true, effort: "low" } as const)
-        : ({ source: "off" } as const);
+    let reasoningMode: { source: "off" } | { source: "custom"; apiReasoning: true; effort: "low" } | undefined =
+      !input.settings.disableControllerReasoning
+        ? undefined
+        : adaptiveLowEffortModels.has(modelKey)
+          ? { source: "custom", apiReasoning: true, effort: "low" }
+          : { source: "off" };
+    let includeTools = !plainJsonOnlyModels.has(modelKey);
 
-    let response: unknown;
-    try {
-      response = await spindle.generate.quiet(
-        makePayload(initialReasoning) as unknown as Parameters<typeof spindle.generate.quiet>[0],
-      );
-    } catch (firstErr) {
-      if (initialReasoning?.source === "off" && isReasoningOffUnsupportedError(firstErr)) {
-        adaptiveLowEffortModels.add(modelKey);
+    let lastResponse: unknown = null;
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      let response: unknown;
+      try {
         response = await spindle.generate.quiet(
-          makePayload({ source: "custom", apiReasoning: true, effort: "low" }) as unknown as Parameters<typeof spindle.generate.quiet>[0],
+          makePayload(reasoningMode, includeTools) as unknown as Parameters<typeof spindle.generate.quiet>[0],
         );
-      } else {
-        throw firstErr;
+      } catch (err) {
+        if (isAbortError(err)) throw err;
+        if (reasoningMode?.source === "off" && isReasoningOffUnsupportedError(err)) {
+          adaptiveLowEffortModels.add(modelKey);
+          reasoningMode = { source: "custom", apiReasoning: true, effort: "low" };
+          continue;
+        }
+        if (includeTools && isToolCallFailureError(err)) {
+          plainJsonOnlyModels.add(modelKey);
+          includeTools = false;
+          continue;
+        }
+        throw err;
       }
+
+      lastResponse = response;
+      const obj = asObject(response);
+      const content = sanitizeControllerText(asText(obj.content));
+      const reasoning = sanitizeControllerText(asText(obj.reasoning));
+      const toolCalls = (Array.isArray(obj.tool_calls) ? obj.tool_calls : []).map(asObject);
+      const matchingTool = toolCalls.find((call) => asText(call.name) === input.toolName && Object.keys(asObject(call.args)).length > 0);
+      const toolArgs = matchingTool ? asObject(matchingTool.args) : null;
+      const contentParsed = toolArgs ? null : parseJsonValue(content);
+      const reasoningParsed = toolArgs || contentParsed !== null ? null : parseJsonValue(reasoning);
+
+      const parsed = toolArgs ?? contentParsed ?? reasoningParsed;
+      if (parsed === null && includeTools) {
+        // Provider returned no usable tool args or JSON; retry once in plain JSON mode without tools.
+        includeTools = false;
+        continue;
+      }
+
+      const structuredSource: ControllerRunRecord["structuredSource"] = toolArgs
+        ? "tool"
+        : contentParsed !== null
+          ? "content_json"
+          : reasoningParsed !== null
+            ? "reasoning_json"
+            : "none";
+      const usage = asObject(obj.usage);
+      const inputTokens =
+        typeof usage.prompt_tokens === "number" && Number.isFinite(usage.prompt_tokens)
+          ? Math.max(0, Math.round(usage.prompt_tokens))
+          : null;
+
+      return {
+        parsed,
+        raw: toolArgs ? JSON.stringify(toolArgs) : content || reasoning,
+        provider: conn.provider,
+        model: conn.model,
+        structuredSource,
+        inputTokens,
+        durationMs: Date.now() - startedAt,
+      };
     }
 
-    const obj = asObject(response);
-    const content = sanitizeControllerText(asText(obj.content));
-    const reasoning = sanitizeControllerText(asText(obj.reasoning));
-    const toolCalls = (Array.isArray(obj.tool_calls) ? obj.tool_calls : []).map(asObject);
-    const matchingTool = toolCalls.find((call) => asText(call.name) === input.toolName && Object.keys(asObject(call.args)).length > 0);
-    const toolArgs = matchingTool ? asObject(matchingTool.args) : null;
-    const contentParsed = toolArgs ? null : parseJsonValue(content);
-    const reasoningParsed = toolArgs || contentParsed !== null ? null : parseJsonValue(reasoning);
-
-    const parsed = toolArgs ?? contentParsed ?? reasoningParsed;
-    const structuredSource: ControllerRunRecord["structuredSource"] = toolArgs
-      ? "tool"
-      : contentParsed !== null
-        ? "content_json"
-        : reasoningParsed !== null
-          ? "reasoning_json"
-          : "none";
-    const usage = asObject(obj.usage);
-    const inputTokens =
-      typeof usage.prompt_tokens === "number" && Number.isFinite(usage.prompt_tokens)
-        ? Math.max(0, Math.round(usage.prompt_tokens))
-        : null;
-
+    const fallbackObj = asObject(lastResponse);
     return {
-      parsed,
-      raw: toolArgs ? JSON.stringify(toolArgs) : content || reasoning,
+      parsed: null,
+      raw: sanitizeControllerText(asText(fallbackObj.content)),
       provider: conn.provider,
       model: conn.model,
-      structuredSource,
-      inputTokens,
+      structuredSource: "none",
+      inputTokens: null,
       durationMs: Date.now() - startedAt,
     };
   } finally {
