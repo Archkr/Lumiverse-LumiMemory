@@ -34,6 +34,12 @@ var DEFAULT_SETTINGS = {
   epistemicStrictMode: true,
   embeddingsEnabled: true,
   lumiStateInterop: true,
+  decisionsEnabled: false,
+  decisionConnectionId: null,
+  decisionModel: "",
+  decisionConfidenceFloor: 0.65,
+  decisionSceneBreaks: true,
+  decisionSkipFiller: true,
   chronicleBlockHeader: "[Chronicle Archive]",
   dynamicBlockHeader: "[Active Story Memory]"
 };
@@ -132,6 +138,12 @@ function normalizeSettings(input) {
     epistemicStrictMode: typeof raw.epistemicStrictMode === "boolean" ? raw.epistemicStrictMode : DEFAULT_SETTINGS.epistemicStrictMode,
     embeddingsEnabled: typeof raw.embeddingsEnabled === "boolean" ? raw.embeddingsEnabled : DEFAULT_SETTINGS.embeddingsEnabled,
     lumiStateInterop: typeof raw.lumiStateInterop === "boolean" ? raw.lumiStateInterop : DEFAULT_SETTINGS.lumiStateInterop,
+    decisionsEnabled: typeof raw.decisionsEnabled === "boolean" ? raw.decisionsEnabled : DEFAULT_SETTINGS.decisionsEnabled,
+    decisionConnectionId: typeof raw.decisionConnectionId === "string" && raw.decisionConnectionId.trim() ? raw.decisionConnectionId.trim() : null,
+    decisionModel: typeof raw.decisionModel === "string" ? raw.decisionModel.trim() : "",
+    decisionConfidenceFloor: clampNumber(raw.decisionConfidenceFloor, DEFAULT_SETTINGS.decisionConfidenceFloor, 0.5, 0.95),
+    decisionSceneBreaks: typeof raw.decisionSceneBreaks === "boolean" ? raw.decisionSceneBreaks : DEFAULT_SETTINGS.decisionSceneBreaks,
+    decisionSkipFiller: typeof raw.decisionSkipFiller === "boolean" ? raw.decisionSkipFiller : DEFAULT_SETTINGS.decisionSkipFiller,
     chronicleBlockHeader: typeof raw.chronicleBlockHeader === "string" && raw.chronicleBlockHeader.trim() ? raw.chronicleBlockHeader.trim() : DEFAULT_SETTINGS.chronicleBlockHeader,
     dynamicBlockHeader: typeof raw.dynamicBlockHeader === "string" && raw.dynamicBlockHeader.trim() ? raw.dynamicBlockHeader.trim() : DEFAULT_SETTINGS.dynamicBlockHeader
   };
@@ -2405,6 +2417,264 @@ async function testControllerConnection(input) {
   }
 }
 
+// src/decisions.ts
+var DECISION_TIMEOUT_MS = 15e3;
+function noulProbability(answer) {
+  if (!answer || answer.type !== "noul") return null;
+  return typeof answer.noul === "number" && Number.isFinite(answer.noul) ? Math.min(1, Math.max(0, answer.noul)) : null;
+}
+function interpretMemoryDecisionAnswers(answers, confidenceFloor, meta) {
+  const floor = Math.min(0.95, Math.max(0.5, confidenceFloor));
+  const sceneProb = noulProbability(answers.scene_boundary);
+  const worthProb = noulProbability(answers.worth_extracting);
+  const anchorProb = noulProbability(answers.verbatim_anchor_present);
+  const sceneBoundary = sceneProb !== null && sceneProb >= floor;
+  const verbatimAnchorPresent = anchorProb !== null && anchorProb >= floor;
+  const confidentNoWorth = worthProb !== null && worthProb <= 1 - floor;
+  const confidentSkipExtraction = confidentNoWorth && !verbatimAnchorPresent && !sceneBoundary;
+  const worthExtracting = !confidentSkipExtraction;
+  return {
+    ok: true,
+    sceneBoundary,
+    sceneBoundaryProb: sceneProb,
+    worthExtracting,
+    worthExtractingProb: worthProb,
+    verbatimAnchorPresent,
+    verbatimAnchorProb: anchorProb,
+    confidentSkipExtraction,
+    model: meta.model,
+    durationMs: meta.durationMs,
+    error: null
+  };
+}
+function buildMemoryDecisionQuestions(options) {
+  const questions = {};
+  if (options.askSceneBoundary) {
+    questions.scene_boundary = {
+      type: "noul",
+      instructions: "Did a clear narrative scene break occur between the earlier exchange and the latest message(s) \u2014 such as moving to a new location, a meaningful time skip, key characters leaving/entering, or closing a dramatic beat so a new chapter can start cleanly?",
+      criteria: {
+        true: "A clear scene transition, time skip, location change, or beat closure happened.",
+        false: "The same ongoing conversation, fight, or continuous beat is still in progress."
+      }
+    };
+  }
+  if (options.askWorthExtracting) {
+    questions.worth_extracting = {
+      type: "noul",
+      instructions: "Does the new exchange introduce or change any durable story fact, relationship stance, secret, plot thread, location, or meaningful character decision worth recording in long-term memory?",
+      criteria: {
+        true: "Contains new durable facts, plot developments, relationship shifts, secrets, or decisions.",
+        false: "Purely atmospheric prose, routine banter, or repetition with no durable state change."
+      }
+    };
+    questions.verbatim_anchor_present = {
+      type: "noul",
+      instructions: "Does the new exchange contain a solemn vow, exact promise, distinctive nickname, physical injury, key object, or Chekhov's-gun detail whose exact wording should be preserved verbatim?",
+      criteria: {
+        true: "Contains a specific quote, vow, injury, nickname, or key item to preserve verbatim.",
+        false: "No special verbatim anchor detail appears in this exchange."
+      }
+    };
+  }
+  return questions;
+}
+function compactTranscriptForDecision(messages, maxChars = 4200) {
+  const formatted = messages.map((m) => {
+    const speaker = m.name?.trim() || m.role;
+    const body = m.content.trim().slice(0, 750);
+    return `[#${m.index_in_chat ?? 0} ${speaker}]: ${body}`;
+  });
+  let joined = formatted.join("\n\n");
+  if (joined.length > maxChars) {
+    joined = joined.slice(joined.length - maxChars);
+  }
+  return joined;
+}
+async function evaluateMemoryDecisions(input) {
+  const startedAt = Date.now();
+  const questions = buildMemoryDecisionQuestions({
+    askSceneBoundary: input.askSceneBoundary,
+    askWorthExtracting: input.askWorthExtracting
+  });
+  if (Object.keys(questions).length === 0) {
+    const emptyVerdict = {
+      ok: true,
+      sceneBoundary: false,
+      sceneBoundaryProb: null,
+      worthExtracting: true,
+      worthExtractingProb: null,
+      verbatimAnchorPresent: false,
+      verbatimAnchorProb: null,
+      confidentSkipExtraction: false,
+      model: null,
+      durationMs: 0,
+      error: null
+    };
+    return {
+      verdict: emptyVerdict,
+      run: {
+        id: `run:${startedAt.toString(36)}`,
+        operation: "decision",
+        startedAt,
+        durationMs: 0,
+        ok: true,
+        provider: null,
+        model: null,
+        structuredSource: "tool",
+        inputTokens: null,
+        summary: "No decision questions requested.",
+        error: null
+      }
+    };
+  }
+  const evalFn = input.evaluator ?? (typeof spindle !== "undefined" && typeof spindle.decisions?.evaluate === "function" ? (req2, opts) => spindle.decisions.evaluate(req2, opts) : null);
+  if (!evalFn) {
+    const errMsg = "Host Decision API (decisions-v1) is unavailable.";
+    return {
+      verdict: {
+        ok: false,
+        sceneBoundary: false,
+        sceneBoundaryProb: null,
+        worthExtracting: true,
+        worthExtractingProb: null,
+        verbatimAnchorPresent: false,
+        verbatimAnchorProb: null,
+        confidentSkipExtraction: false,
+        model: null,
+        durationMs: Date.now() - startedAt,
+        error: errMsg
+      },
+      run: {
+        id: `run:${startedAt.toString(36)}`,
+        operation: "decision",
+        startedAt,
+        durationMs: Date.now() - startedAt,
+        ok: false,
+        provider: null,
+        model: null,
+        structuredSource: "none",
+        inputTokens: null,
+        summary: errMsg,
+        error: errMsg
+      }
+    };
+  }
+  const statePayload = {
+    earlier_exchange: compactTranscriptForDecision(input.priorContextMessages.slice(-4), 1800),
+    new_exchange: compactTranscriptForDecision(input.candidateMessages.slice(-6), 2400)
+  };
+  const req = {
+    state: statePayload,
+    questions,
+    userId: input.userId
+  };
+  if (input.settings.decisionConnectionId) req.connection_id = input.settings.decisionConnectionId;
+  if (input.settings.decisionModel.trim()) req.model = input.settings.decisionModel.trim();
+  const timeoutCtrl = new AbortController();
+  const timer = setTimeout(() => timeoutCtrl.abort(new Error("Decision model timed out.")), DECISION_TIMEOUT_MS);
+  const onParentAbort = () => timeoutCtrl.abort(input.signal?.reason);
+  input.signal?.addEventListener("abort", onParentAbort, { once: true });
+  try {
+    const res = await evalFn(req, { signal: timeoutCtrl.signal });
+    const durationMs = Date.now() - startedAt;
+    const verdict = interpretMemoryDecisionAnswers(res.answers, input.settings.decisionConfidenceFloor, {
+      model: res.model ?? null,
+      durationMs
+    });
+    const parts = [];
+    if (verdict.sceneBoundaryProb !== null) {
+      parts.push(`scene_break=${verdict.sceneBoundaryProb.toFixed(2)}${verdict.sceneBoundary ? " (YES)" : ""}`);
+    }
+    if (verdict.worthExtractingProb !== null) {
+      parts.push(`worth_extracting=${verdict.worthExtractingProb.toFixed(2)}${verdict.confidentSkipExtraction ? " (SKIP)" : ""}`);
+    }
+    if (verdict.verbatimAnchorProb !== null) {
+      parts.push(`anchor=${verdict.verbatimAnchorProb.toFixed(2)}${verdict.verbatimAnchorPresent ? " (YES)" : ""}`);
+    }
+    return {
+      verdict,
+      run: {
+        id: `run:${startedAt.toString(36)}`,
+        operation: "decision",
+        startedAt,
+        durationMs,
+        ok: true,
+        provider: res.provider ?? null,
+        model: res.model ?? null,
+        structuredSource: "tool",
+        inputTokens: typeof res.usage?.input_tokens === "number" ? res.usage.input_tokens : null,
+        summary: parts.join(" \xB7 ") || "Decision evaluated.",
+        error: null
+      }
+    };
+  } catch (error) {
+    const durationMs = Date.now() - startedAt;
+    const msg = error instanceof Error ? error.message : String(error);
+    return {
+      verdict: {
+        ok: false,
+        sceneBoundary: false,
+        sceneBoundaryProb: null,
+        worthExtracting: true,
+        worthExtractingProb: null,
+        verbatimAnchorPresent: false,
+        verbatimAnchorProb: null,
+        confidentSkipExtraction: false,
+        model: null,
+        durationMs,
+        error: msg
+      },
+      run: {
+        id: `run:${startedAt.toString(36)}`,
+        operation: "decision",
+        startedAt,
+        durationMs,
+        ok: false,
+        provider: null,
+        model: null,
+        structuredSource: "none",
+        inputTokens: null,
+        summary: "Decision evaluation failed (fell back safely).",
+        error: msg
+      }
+    };
+  } finally {
+    clearTimeout(timer);
+    input.signal?.removeEventListener("abort", onParentAbort);
+  }
+}
+async function testDecisionConnection(input) {
+  const samplePrior = [
+    { id: "sample-0", index_in_chat: 0, role: "assistant", name: "Elara", content: "They argued in the noisy harbor tavern until midnight, then stepped outside into the rain." }
+  ];
+  const sampleNew = [
+    { id: "sample-1", index_in_chat: 1, role: "user", name: "Rowan", content: "Three days later at the mountain abbey, Rowan swore: 'If the bells ring twice, burn the ledger.'" }
+  ];
+  const { verdict, run } = await evaluateMemoryDecisions({
+    userId: input.userId,
+    settings: input.settings,
+    priorContextMessages: samplePrior,
+    candidateMessages: sampleNew,
+    askSceneBoundary: true,
+    askWorthExtracting: true
+  });
+  if (!verdict.ok) {
+    return {
+      ok: false,
+      message: verdict.error ?? "Decision test failed.",
+      durationMs: verdict.durationMs,
+      model: verdict.model
+    };
+  }
+  return {
+    ok: true,
+    message: `Connected in ${verdict.durationMs}ms \xB7 ${run.summary}`,
+    durationMs: verdict.durationMs,
+    model: verdict.model
+  };
+}
+
 // src/lumi-state.ts
 var LUMI_STATE_PROTOCOL = "lumi_state.v1";
 var LUMI_STATE_SCHEMA_VERSION = 1;
@@ -2579,6 +2849,7 @@ function currentPermissions() {
     personas: hasPermission("personas"),
     uiPanels: hasPermission("ui_panels"),
     embeddings: hasPermission("embeddings"),
+    decisions: hasPermission("decisions"),
     worldBooks: hasPermission("world_books")
   };
 }
@@ -2620,6 +2891,18 @@ async function getChatMessages(chatId) {
 async function listConnections(userId) {
   if (!hasPermission("generation")) return [];
   const list = await spindle.connections.list(userId).catch(() => []);
+  return list.map((c) => ({
+    id: c.id,
+    name: c.name,
+    provider: c.provider,
+    model: c.model,
+    isDefault: c.is_default,
+    hasApiKey: c.has_api_key
+  }));
+}
+async function listDecisionConnections(userId) {
+  if (!hasPermission("decisions") || typeof spindle.decisions?.listConnections !== "function") return [];
+  const list = await spindle.decisions.listConnections({ userId }).catch(() => []);
   return list.map((c) => ({
     id: c.id,
     name: c.name,
@@ -2738,9 +3021,10 @@ async function buildFrontendState(userId, requestedChatId, characterId) {
   if (requestedChatId !== void 0 || characterId !== void 0) {
     activeChats.set(userId, { chatId: chatId ?? null, characterId: characterId ?? active.characterId });
   }
-  const [settings, connections, timeline] = await Promise.all([
+  const [settings, connections, decisionConnections, timeline] = await Promise.all([
     getSettings(userId),
     listConnections(userId),
+    listDecisionConnections(userId),
     chatId ? getTimeline(chatId, userId) : Promise.resolve(null)
   ]);
   const busyKey = chatId ? keyFor(userId, chatId) : null;
@@ -2752,6 +3036,7 @@ async function buildFrontendState(userId, requestedChatId, characterId) {
     permissions: currentPermissions(),
     settings,
     connections,
+    decisionConnections,
     timeline,
     lastPreview: busyKey ? lastPreviewByChat.get(busyKey) ?? null : null,
     recentRuns: recentRunsByUser.get(userId) ?? [],
@@ -2838,7 +3123,54 @@ async function reconcileChat(userId, chatId, options) {
   try {
     timeline.health = "working";
     timeline.error = null;
+    const decisionsReady = settings.decisionsEnabled && hasPermission("decisions") && typeof spindle.decisions?.evaluate === "function";
     const isWindowed = timeline.updateMode === "windowed" && !options?.forceSync && !options?.rebuild;
+    if (isWindowed && decisionsReady && settings.decisionSceneBreaks && settings.sealOnSceneShifts) {
+      const transcript = selectTranscriptMessages(messages);
+      const covered = /* @__PURE__ */ new Set([
+        ...(timeline.volumes ?? []).flatMap((v) => v.sourceMessageIds),
+        ...timeline.arcs.flatMap((a) => a.sourceMessageIds),
+        ...timeline.chapters.flatMap((c) => c.sourceMessageIds)
+      ]);
+      const uncovered = transcript.filter((m) => !covered.has(m.id));
+      const eligible = uncovered.slice(0, Math.max(0, uncovered.length - settings.verbatimTailMessages));
+      if (eligible.length >= settings.minChapterMessages && eligible.length < settings.maxChapterMessages) {
+        const boundaryMsg = eligible[eligible.length - 1];
+        const alreadyMarked = timeline.events.some(
+          (ev) => ev.kind === "scene_shift" && ev.evidence.messageId === boundaryMsg.id
+        );
+        if (boundaryMsg && !alreadyMarked) {
+          busyPhases.set(k, "Checking scene boundary via Decision model\u2026");
+          await sendState(userId, chatId);
+          const { verdict, run } = await evaluateMemoryDecisions({
+            userId,
+            settings,
+            priorContextMessages: eligible.slice(0, -1),
+            candidateMessages: [boundaryMsg],
+            askSceneBoundary: true,
+            askWorthExtracting: false,
+            signal: ctrl.signal
+          });
+          pushRun(userId, run);
+          if (verdict.ok && verdict.sceneBoundary) {
+            timeline.events.push({
+              id: `ev:dec:${Date.now().toString(36)}`,
+              kind: "scene_shift",
+              targetId: null,
+              timestamp: Date.now(),
+              evidence: {
+                messageId: boundaryMsg.id,
+                messageIndex: boundaryMsg.index_in_chat ?? 0,
+                contentHash: messageContentHash(boundaryMsg),
+                excerpt: boundaryMsg.content.slice(0, 120)
+              },
+              payload: { mood: "scene transition" }
+            });
+            timeline.reduced = reduceLedger(timeline);
+          }
+        }
+      }
+    }
     const windowCandidate = isWindowed ? selectSealCandidate(timeline, messages, settings) : null;
     if (isWindowed && !windowCandidate) {
       timeline.health = timeline.pendingMessageCount > 0 ? "waiting" : "ready";
@@ -2849,9 +3181,54 @@ async function reconcileChat(userId, chatId, options) {
     const eligiblePending = isWindowed && windowCandidate ? report.pendingMessages.filter((m) => windowCandidate.messages.some((cm) => cm.id === m.id)) : lagMessages > 0 && report.pendingMessages.length > lagMessages ? report.pendingMessages.slice(0, report.pendingMessages.length - lagMessages) : lagMessages > 0 ? [] : report.pendingMessages;
     if (settings.autoExtractEvents && eligiblePending.length > 0 && !options?.forceSeal && !options?.forceConsolidate) {
       const batchSize = settings.extractionBatchSize;
+      const transcript = selectTranscriptMessages(messages);
       for (let i = 0; i < eligiblePending.length; i += batchSize) {
         ctrl.signal.throwIfAborted();
         const batch = eligiblePending.slice(i, i + batchSize);
+        if (decisionsReady && (settings.decisionSkipFiller || settings.decisionSceneBreaks && settings.sealOnSceneShifts) && !isWindowed && !options?.rebuild) {
+          const firstIdx = transcript.findIndex((m) => m.id === batch[0].id);
+          const priorCtx = firstIdx > 0 ? transcript.slice(Math.max(0, firstIdx - 4), firstIdx) : [];
+          busyPhases.set(k, `Decision gate (${Math.min(i + batch.length, eligiblePending.length)}/${eligiblePending.length})\u2026`);
+          await sendState(userId, chatId);
+          const { verdict, run: decRun } = await evaluateMemoryDecisions({
+            userId,
+            settings,
+            priorContextMessages: priorCtx,
+            candidateMessages: batch,
+            askSceneBoundary: settings.decisionSceneBreaks && settings.sealOnSceneShifts,
+            askWorthExtracting: settings.decisionSkipFiller,
+            signal: ctrl.signal
+          });
+          pushRun(userId, decRun);
+          if (verdict.ok && verdict.sceneBoundary) {
+            const shiftMsg = batch[batch.length - 1];
+            const exists = timeline.events.some((ev) => ev.kind === "scene_shift" && ev.evidence.messageId === shiftMsg.id);
+            if (!exists) {
+              timeline.events.push({
+                id: `ev:dec:${Date.now().toString(36)}`,
+                kind: "scene_shift",
+                targetId: null,
+                timestamp: Date.now(),
+                evidence: {
+                  messageId: shiftMsg.id,
+                  messageIndex: shiftMsg.index_in_chat ?? 0,
+                  contentHash: messageContentHash(shiftMsg),
+                  excerpt: shiftMsg.content.slice(0, 120)
+                },
+                payload: { mood: "scene transition" }
+              });
+            }
+          }
+          if (verdict.ok && settings.decisionSkipFiller && verdict.confidentSkipExtraction) {
+            for (const m of batch) {
+              timeline.analyzedMessageHashes[m.id] = messageContentHash(m);
+            }
+            timeline.reduced = reduceLedger(timeline);
+            timeline.pendingMessageCount = Math.max(0, report.pendingMessages.length - (i + batch.length));
+            await persistAndPublish(timeline, userId, false);
+            continue;
+          }
+        }
         busyPhases.set(k, `Extracting ledger events (${Math.min(i + batch.length, eligiblePending.length)}/${eligiblePending.length})\u2026`);
         await sendState(userId, chatId);
         const { events, run } = await extractLedgerEvents({
@@ -3267,6 +3644,27 @@ spindle.onFrontendMessage(async (payload, userId) => {
       });
       send({ type: "test_controller_result", requestId: msg.requestId, ...res }, userId);
       await sendState(userId, msg.chatId);
+      return;
+    }
+    if (msg.type === "test_decisions") {
+      if (!hasPermission("decisions")) throw new Error("Decisions permission is required to test a Decision model.");
+      const merged = normalizeSettings({ ...await getSettings(userId), ...msg.settings });
+      const res = await testDecisionConnection({ userId, settings: merged });
+      pushRun(userId, {
+        id: `run:${Date.now().toString(36)}`,
+        operation: "decision",
+        startedAt: Date.now() - res.durationMs,
+        durationMs: res.durationMs,
+        ok: res.ok,
+        provider: null,
+        model: res.model,
+        structuredSource: res.ok ? "tool" : "none",
+        inputTokens: null,
+        summary: res.message,
+        error: res.ok ? null : res.message
+      });
+      send({ type: "test_decisions_result", requestId: msg.requestId, ...res }, userId);
+      await sendState(userId);
       return;
     }
     if (msg.type === "preview_prompt") {

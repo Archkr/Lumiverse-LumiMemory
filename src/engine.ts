@@ -59,6 +59,12 @@ export const DEFAULT_SETTINGS: LumiMemorySettings = {
   epistemicStrictMode: true,
   embeddingsEnabled: true,
   lumiStateInterop: true,
+  decisionsEnabled: false,
+  decisionConnectionId: null,
+  decisionModel: "",
+  decisionConfidenceFloor: 0.65,
+  decisionSceneBreaks: true,
+  decisionSkipFiller: true,
   chronicleBlockHeader: "[Chronicle Archive]",
   dynamicBlockHeader: "[Active Story Memory]",
 };
@@ -193,6 +199,18 @@ export function normalizeSettings(input: unknown): LumiMemorySettings {
       typeof raw.embeddingsEnabled === "boolean" ? raw.embeddingsEnabled : DEFAULT_SETTINGS.embeddingsEnabled,
     lumiStateInterop:
       typeof raw.lumiStateInterop === "boolean" ? raw.lumiStateInterop : DEFAULT_SETTINGS.lumiStateInterop,
+    decisionsEnabled:
+      typeof raw.decisionsEnabled === "boolean" ? raw.decisionsEnabled : DEFAULT_SETTINGS.decisionsEnabled,
+    decisionConnectionId:
+      typeof raw.decisionConnectionId === "string" && raw.decisionConnectionId.trim()
+        ? raw.decisionConnectionId.trim()
+        : null,
+    decisionModel: typeof raw.decisionModel === "string" ? raw.decisionModel.trim() : "",
+    decisionConfidenceFloor: clampNumber(raw.decisionConfidenceFloor, DEFAULT_SETTINGS.decisionConfidenceFloor, 0.5, 0.95),
+    decisionSceneBreaks:
+      typeof raw.decisionSceneBreaks === "boolean" ? raw.decisionSceneBreaks : DEFAULT_SETTINGS.decisionSceneBreaks,
+    decisionSkipFiller:
+      typeof raw.decisionSkipFiller === "boolean" ? raw.decisionSkipFiller : DEFAULT_SETTINGS.decisionSkipFiller,
     chronicleBlockHeader:
       typeof raw.chronicleBlockHeader === "string" && raw.chronicleBlockHeader.trim()
         ? raw.chronicleBlockHeader.trim()

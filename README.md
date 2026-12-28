@@ -56,6 +56,7 @@ It requires no special prose preset, never mutates or deletes your original chat
 | **Host-Clipped History Safe** | Flushes sealed Volumes, Arcs, and Chapters in exact chronological order even when Lumiverse clips older messages on small context windows. |
 | **Hash-Pinned Swipes & Forks** | Anchors every event and chapter to message IDs + content fingerprints. Swipes, edits, deletions, and `CHAT_FORKED` branches stay cleanly synchronized with zero ghost facts. |
 | **Zero Blocking Calls** | Prompt interception is purely local and fast; sidecar extraction, sealing, and consolidation run asynchronously after replies finish. |
+| **Decision Model Gating** | Optional native `decisions-v1` (Jev / Mercury Decide) integration detects clean scene breaks in ~50ms (even in **Window Only** mode) and skips full LLM extraction on filler/banter turns while never skipping verbatim anchors. |
 | **Native Multi-Page Guide** | Ships a searchable 6-page contextual guide rendered directly in Lumiverse's native Guide viewer. |
 | **Composable & Portable** | Publishes `lumi_state.v1` (`lumi_memory.state.current`), notifies **LumiCache** (`cache_epoch.<chatId>`), imports/exports JSON archives, and exports snapshots to standard Lumiverse World Books. |
 
@@ -296,6 +297,7 @@ Each secret tracks three explicit sets:
 | `chat_mutation` | Reads chat messages for fingerprint reconciliation and background analysis *(never deletes or edits your messages)* | Cannot read chat history for extraction or reconciliation |
 | `chats` | Reads pinned chat connection metadata | Falls back to active connection profile |
 | `ui_panels` | Registers the LumiMemory drawer tab, modals, and native multi-page Guide | No drawer UI |
+| `decisions` | *(Optional)* Uses saved Decision models (`decisions-v1`) for ~50ms scene-break detection & filler-turn skipping | Cleanly uses full sidecar / fixed windows without Decision gating |
 | `embeddings` | *(Optional)* Embeds active ledger items and queries for semantic callback recall | Cleanly falls back to entity-graph + centrality + lexical scoring |
 | `world_books` | *(Optional)* Enables one-click **Export to World Book** under Health | World Book export unavailable; core memory unaffected |
 | `characters` / `personas` | *(Optional)* Identity metadata compatibility | Core memory unaffected |

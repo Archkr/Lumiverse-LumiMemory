@@ -124,6 +124,7 @@ export const LUMI_MEMORY_GUIDE: MultiPageGuideDefinition = {
         "- **Manual Only (`manual`)** — Runs only when you click **Sync**.",
         "",
         "## Optional Integrations",
+        "- **Decision Model (`decisions-v1`)** — Pair with a fast System-1 Decision connection (e.g., Jev / Mercury Decide) to pinpoint natural scene breaks for chapter sealing (even in **Window Only** mode!) and skip full sidecar LLM extraction on pure filler/banter turns.",
         "- **Semantic Embedding Boost** — Uses Lumiverse's `spindle.embeddings` API (when permission is granted) to embed active facts, threads, anchors, and secrets for long-range semantic callback recall.",
         "- **LumiState / LumiMind Interop** — Publishes `lumi_memory.state.current` (`lumi_state.v1`) and reads present cast from `lumi_state.state.current` or `lumi_mind.state.current` when installed.",
         "- **JSON Archives & World Book Export** — Export/import full timelines (or sequel checkpoints for a new chat) under **Health**, or click **Export to World Book** to snapshot your Volumes, Arcs, Chapters, and Anchors into a standard Lumiverse lorebook.",

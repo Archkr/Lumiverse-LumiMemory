@@ -331,6 +331,12 @@ export interface LumiMemorySettings {
   epistemicStrictMode: boolean;
   embeddingsEnabled: boolean;
   lumiStateInterop: boolean;
+  decisionsEnabled: boolean;
+  decisionConnectionId: string | null;
+  decisionModel: string;
+  decisionConfidenceFloor: number;
+  decisionSceneBreaks: boolean;
+  decisionSkipFiller: boolean;
   chronicleBlockHeader: string;
   dynamicBlockHeader: string;
 }
@@ -344,7 +350,17 @@ export interface PermissionState {
   personas: boolean;
   uiPanels: boolean;
   embeddings: boolean;
+  decisions: boolean;
   worldBooks: boolean;
+}
+
+export interface DecisionConnectionOption {
+  id: string;
+  name: string;
+  provider: string;
+  model: string;
+  isDefault: boolean;
+  hasApiKey: boolean;
 }
 
 export interface ConnectionOption {
@@ -358,7 +374,7 @@ export interface ConnectionOption {
 
 export interface ControllerRunRecord {
   id: string;
-  operation: "extract" | "seal_chapter" | "consolidate_arc" | "consolidate_volume" | "test";
+  operation: "extract" | "seal_chapter" | "consolidate_arc" | "consolidate_volume" | "decision" | "test";
   startedAt: number;
   durationMs: number;
   ok: boolean;
@@ -416,6 +432,7 @@ export interface FrontendState {
   permissions: PermissionState;
   settings: LumiMemorySettings;
   connections: ConnectionOption[];
+  decisionConnections: DecisionConnectionOption[];
   timeline: LedgerTimelineV1 | null;
   lastPreview: PromptCompilationPreview | null;
   recentRuns: ControllerRunRecord[];
@@ -448,6 +465,7 @@ export type FrontendToBackend =
   | { type: "update_scene"; chatId: string; location: string; timeCue: string; presentCast: string[]; mood: string }
   | { type: "preview_prompt"; requestId: string; chatId: string }
   | { type: "test_controller"; requestId: string; chatId: string | null; settings: Partial<LumiMemorySettings> }
+  | { type: "test_decisions"; requestId: string; settings: Partial<LumiMemorySettings> }
   | { type: "save_settings"; requestId: string; chatId: string | null; patch: Partial<LumiMemorySettings> }
   | { type: "export_archive"; requestId: string; chatId: string }
   | { type: "import_archive"; requestId: string; chatId: string; archive: unknown; mode: "full" | "checkpoint" }
@@ -459,6 +477,7 @@ export type BackendToFrontend =
   | { type: "error"; message: string }
   | { type: "preview_result"; requestId: string; preview: PromptCompilationPreview }
   | { type: "test_controller_result"; requestId: string; ok: boolean; message: string; durationMs: number; provider: string | null; model: string | null }
+  | { type: "test_decisions_result"; requestId: string; ok: boolean; message: string; durationMs: number; model: string | null }
   | { type: "settings_saved"; requestId: string; settings: LumiMemorySettings }
   | { type: "archive_export"; requestId: string; archive: LedgerArchiveV1 }
   | { type: "worldbook_exported"; requestId: string; worldBookId: string; worldBookName: string; entryCount: number }

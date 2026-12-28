@@ -18,6 +18,7 @@ import {
   sealChapterWithController,
   testControllerConnection,
 } from "./controller";
+import { evaluateMemoryDecisions, testDecisionConnection } from "./decisions";
 import {
   cloneForkTimeline,
   DEFAULT_SETTINGS,
@@ -50,6 +51,7 @@ import {
   type ChatMessageLike,
   type ConnectionOption,
   type ControllerRunRecord,
+  type DecisionConnectionOption,
   type FrontendState,
   type FrontendToBackend,
   type LedgerTimelineV1,
@@ -119,6 +121,7 @@ function currentPermissions(): PermissionState {
     personas: hasPermission("personas"),
     uiPanels: hasPermission("ui_panels"),
     embeddings: hasPermission("embeddings"),
+    decisions: hasPermission("decisions"),
     worldBooks: hasPermission("world_books"),
   };
 }
@@ -166,6 +169,19 @@ async function getChatMessages(chatId: string): Promise<ChatMessageLike[]> {
 async function listConnections(userId: string): Promise<ConnectionOption[]> {
   if (!hasPermission("generation")) return [];
   const list = await spindle.connections.list(userId).catch(() => []);
+  return list.map((c) => ({
+    id: c.id,
+    name: c.name,
+    provider: c.provider,
+    model: c.model,
+    isDefault: c.is_default,
+    hasApiKey: c.has_api_key,
+  }));
+}
+
+async function listDecisionConnections(userId: string): Promise<DecisionConnectionOption[]> {
+  if (!hasPermission("decisions") || typeof spindle.decisions?.listConnections !== "function") return [];
+  const list = await spindle.decisions.listConnections({ userId }).catch(() => []);
   return list.map((c) => ({
     id: c.id,
     name: c.name,
@@ -312,9 +328,10 @@ async function buildFrontendState(
   if (requestedChatId !== undefined || characterId !== undefined) {
     activeChats.set(userId, { chatId: chatId ?? null, characterId: characterId ?? active.characterId });
   }
-  const [settings, connections, timeline] = await Promise.all([
+  const [settings, connections, decisionConnections, timeline] = await Promise.all([
     getSettings(userId),
     listConnections(userId),
+    listDecisionConnections(userId),
     chatId ? getTimeline(chatId, userId) : Promise.resolve(null),
   ]);
   const busyKey = chatId ? keyFor(userId, chatId) : null;
@@ -326,6 +343,7 @@ async function buildFrontendState(
     permissions: currentPermissions(),
     settings,
     connections,
+    decisionConnections,
     timeline,
     lastPreview: busyKey ? lastPreviewByChat.get(busyKey) ?? null : null,
     recentRuns: recentRunsByUser.get(userId) ?? [],
@@ -441,11 +459,64 @@ async function reconcileChat(
     timeline.health = "working";
     timeline.error = null;
 
-    // 1. Extract events for pending messages (respecting windowed & lagged modes unless forced).
+    // 0. Optional System-1 Decision Model scene-break probe (works even in Window Only mode with 0 full LLM calls!).
+    const decisionsReady =
+      settings.decisionsEnabled &&
+      hasPermission("decisions") &&
+      typeof spindle.decisions?.evaluate === "function";
+
     const isWindowed = timeline.updateMode === "windowed" && !options?.forceSync && !options?.rebuild;
+    if (isWindowed && decisionsReady && settings.decisionSceneBreaks && settings.sealOnSceneShifts) {
+      const transcript = selectTranscriptMessages(messages);
+      const covered = new Set([
+        ...(timeline.volumes ?? []).flatMap((v) => v.sourceMessageIds),
+        ...timeline.arcs.flatMap((a) => a.sourceMessageIds),
+        ...timeline.chapters.flatMap((c) => c.sourceMessageIds),
+      ]);
+      const uncovered = transcript.filter((m) => !covered.has(m.id));
+      const eligible = uncovered.slice(0, Math.max(0, uncovered.length - settings.verbatimTailMessages));
+      if (eligible.length >= settings.minChapterMessages && eligible.length < settings.maxChapterMessages) {
+        const boundaryMsg = eligible[eligible.length - 1];
+        const alreadyMarked = timeline.events.some(
+          (ev) => ev.kind === "scene_shift" && ev.evidence.messageId === boundaryMsg.id,
+        );
+        if (boundaryMsg && !alreadyMarked) {
+          busyPhases.set(k, "Checking scene boundary via Decision model…");
+          await sendState(userId, chatId);
+          const { verdict, run } = await evaluateMemoryDecisions({
+            userId,
+            settings,
+            priorContextMessages: eligible.slice(0, -1),
+            candidateMessages: [boundaryMsg],
+            askSceneBoundary: true,
+            askWorthExtracting: false,
+            signal: ctrl.signal,
+          });
+          pushRun(userId, run);
+          if (verdict.ok && verdict.sceneBoundary) {
+            timeline.events.push({
+              id: `ev:dec:${Date.now().toString(36)}`,
+              kind: "scene_shift",
+              targetId: null,
+              timestamp: Date.now(),
+              evidence: {
+                messageId: boundaryMsg.id,
+                messageIndex: boundaryMsg.index_in_chat ?? 0,
+                contentHash: messageContentHash(boundaryMsg),
+                excerpt: boundaryMsg.content.slice(0, 120),
+              },
+              payload: { mood: "scene transition" },
+            });
+            timeline.reduced = reduceLedger(timeline);
+          }
+        }
+      }
+    }
+
+    // 1. Extract events for pending messages (respecting windowed & lagged modes unless forced).
     const windowCandidate = isWindowed ? selectSealCandidate(timeline, messages, settings) : null;
     if (isWindowed && !windowCandidate) {
-      // Windowed mode: do zero sidecar calls until enough uncovered messages accumulate to seal a chapter!
+      // Windowed mode: do zero full-LLM sidecar calls until enough uncovered messages accumulate (or a Decision scene break seals)!
       timeline.health = timeline.pendingMessageCount > 0 ? "waiting" : "ready";
       await persistAndPublish(timeline, userId);
       return;
@@ -465,9 +536,60 @@ async function reconcileChat(
 
     if (settings.autoExtractEvents && eligiblePending.length > 0 && !options?.forceSeal && !options?.forceConsolidate) {
       const batchSize = settings.extractionBatchSize;
+      const transcript = selectTranscriptMessages(messages);
       for (let i = 0; i < eligiblePending.length; i += batchSize) {
         ctrl.signal.throwIfAborted();
         const batch = eligiblePending.slice(i, i + batchSize);
+
+        // Optional System-1 Decision gate: skip filler turns & detect scene shifts cheaply!
+        if (decisionsReady && (settings.decisionSkipFiller || (settings.decisionSceneBreaks && settings.sealOnSceneShifts)) && !isWindowed && !options?.rebuild) {
+          const firstIdx = transcript.findIndex((m) => m.id === batch[0].id);
+          const priorCtx = firstIdx > 0 ? transcript.slice(Math.max(0, firstIdx - 4), firstIdx) : [];
+          busyPhases.set(k, `Decision gate (${Math.min(i + batch.length, eligiblePending.length)}/${eligiblePending.length})…`);
+          await sendState(userId, chatId);
+
+          const { verdict, run: decRun } = await evaluateMemoryDecisions({
+            userId,
+            settings,
+            priorContextMessages: priorCtx,
+            candidateMessages: batch,
+            askSceneBoundary: settings.decisionSceneBreaks && settings.sealOnSceneShifts,
+            askWorthExtracting: settings.decisionSkipFiller,
+            signal: ctrl.signal,
+          });
+          pushRun(userId, decRun);
+
+          if (verdict.ok && verdict.sceneBoundary) {
+            const shiftMsg = batch[batch.length - 1];
+            const exists = timeline.events.some((ev) => ev.kind === "scene_shift" && ev.evidence.messageId === shiftMsg.id);
+            if (!exists) {
+              timeline.events.push({
+                id: `ev:dec:${Date.now().toString(36)}`,
+                kind: "scene_shift",
+                targetId: null,
+                timestamp: Date.now(),
+                evidence: {
+                  messageId: shiftMsg.id,
+                  messageIndex: shiftMsg.index_in_chat ?? 0,
+                  contentHash: messageContentHash(shiftMsg),
+                  excerpt: shiftMsg.content.slice(0, 120),
+                },
+                payload: { mood: "scene transition" },
+              });
+            }
+          }
+
+          if (verdict.ok && settings.decisionSkipFiller && verdict.confidentSkipExtraction) {
+            for (const m of batch) {
+              timeline.analyzedMessageHashes[m.id] = messageContentHash(m);
+            }
+            timeline.reduced = reduceLedger(timeline);
+            timeline.pendingMessageCount = Math.max(0, report.pendingMessages.length - (i + batch.length));
+            await persistAndPublish(timeline, userId, false);
+            continue;
+          }
+        }
+
         busyPhases.set(k, `Extracting ledger events (${Math.min(i + batch.length, eligiblePending.length)}/${eligiblePending.length})…`);
         await sendState(userId, chatId);
 
@@ -926,6 +1048,28 @@ spindle.onFrontendMessage(async (payload, userId) => {
       });
       send({ type: "test_controller_result", requestId: msg.requestId, ...res }, userId);
       await sendState(userId, msg.chatId);
+      return;
+    }
+
+    if (msg.type === "test_decisions") {
+      if (!hasPermission("decisions")) throw new Error("Decisions permission is required to test a Decision model.");
+      const merged = normalizeSettings({ ...(await getSettings(userId)), ...msg.settings });
+      const res = await testDecisionConnection({ userId, settings: merged });
+      pushRun(userId, {
+        id: `run:${Date.now().toString(36)}`,
+        operation: "decision",
+        startedAt: Date.now() - res.durationMs,
+        durationMs: res.durationMs,
+        ok: res.ok,
+        provider: null,
+        model: res.model,
+        structuredSource: res.ok ? "tool" : "none",
+        inputTokens: null,
+        summary: res.message,
+        error: res.ok ? null : res.message,
+      });
+      send({ type: "test_decisions_result", requestId: msg.requestId, ...res }, userId);
+      await sendState(userId);
       return;
     }
 

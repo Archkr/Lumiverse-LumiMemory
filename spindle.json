@@ -15,6 +15,7 @@
     "personas",
     "ui_panels",
     "embeddings",
+    "decisions",
     "world_books"
   ],
   "interceptorTimeoutMs": 10000,
