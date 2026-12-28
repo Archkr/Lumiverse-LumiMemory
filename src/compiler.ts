@@ -183,7 +183,7 @@ export function buildDynamicRecallBlock(input: {
   const queryTokens = tokenizeWords(recentText);
   const recentLower = recentText.toLocaleLowerCase();
 
-  // Discover present cast: recorded scene cast + LumiState external cast + known entities mentioned in latest turns.
+  // Discover present cast: recorded scene cast + optional external cast + known entities mentioned in latest turns.
   const knownEntityNames = uniqueStrings([
     ...reduced.scene.presentCast,
     ...(input.externalPresentCast ?? []),
