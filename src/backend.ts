@@ -466,7 +466,7 @@ async function reconcileChat(
       typeof spindle.decisions?.evaluate === "function";
 
     const isWindowed = timeline.updateMode === "windowed" && !options?.forceSync && !options?.rebuild;
-    if (isWindowed && decisionsReady && settings.decisionSceneBreaks && settings.sealOnSceneShifts) {
+    if (isWindowed && decisionsReady && settings.sealOnSceneShifts) {
       const transcript = selectTranscriptMessages(messages);
       const covered = new Set([
         ...(timeline.volumes ?? []).flatMap((v) => v.sourceMessageIds),
@@ -542,7 +542,7 @@ async function reconcileChat(
         const batch = eligiblePending.slice(i, i + batchSize);
 
         // Optional System-1 Decision gate: skip filler turns & detect scene shifts cheaply!
-        if (decisionsReady && (settings.decisionSkipFiller || (settings.decisionSceneBreaks && settings.sealOnSceneShifts)) && !isWindowed && !options?.rebuild) {
+        if (decisionsReady && (settings.decisionSkipFiller || settings.sealOnSceneShifts) && !isWindowed && !options?.rebuild) {
           const firstIdx = transcript.findIndex((m) => m.id === batch[0].id);
           const priorCtx = firstIdx > 0 ? transcript.slice(Math.max(0, firstIdx - 4), firstIdx) : [];
           busyPhases.set(k, `Decision gate (${Math.min(i + batch.length, eligiblePending.length)}/${eligiblePending.length})…`);
@@ -553,7 +553,7 @@ async function reconcileChat(
             settings,
             priorContextMessages: priorCtx,
             candidateMessages: batch,
-            askSceneBoundary: settings.decisionSceneBreaks && settings.sealOnSceneShifts,
+            askSceneBoundary: settings.sealOnSceneShifts,
             askWorthExtracting: settings.decisionSkipFiller,
             signal: ctrl.signal,
           });

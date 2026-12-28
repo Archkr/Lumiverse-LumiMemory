@@ -1992,9 +1992,9 @@ export function setup(ctx: SpindleFrontendContext): () => void {
     card2.append(
       renderSwitchControl(
         "Seal early at scene breaks",
-        draft.decisionsEnabled && draft.decisionSceneBreaks
-          ? "Powered by your Decision model (~50ms) — seals cleanly between scenes inside Min–Max even in Window Only mode."
-          : "May seal before Trigger count when a scene shift is detected. Pair with a Decision model below for fast scene detection, or turn off for strict fixed windows.",
+        draft.decisionsEnabled
+          ? "Uses your Decision model (~50ms) to cut chapters cleanly between scenes instead of mid-dialogue."
+          : "Cuts chapters between scenes instead of mid-dialogue. Turn off for strict fixed counts (or enable Decision model below for fast detection).",
         draft.sealOnSceneShifts,
         (v) => {
           draft.sealOnSceneShifts = v;
@@ -2006,162 +2006,171 @@ export function setup(ctx: SpindleFrontendContext): () => void {
     );
     view.append(card2);
 
-    // Card 2.5: Native Decision Model (System-1 fast scene breaks & filler skip!)
-    const cardDec = el("div", "lmem-card");
-    const decHead = el("div", "lmem-card-head");
-    decHead.append(
-      el("span", "lmem-section-title", "Decision Model (Fast Scene & Turn Gating)"),
-      pill(draft.decisionsEnabled ? (state.permissions.decisions ? "Active" : "Needs Permission") : "Optional", draft.decisionsEnabled ? (state.permissions.decisions ? "good" : "warn") : "default"),
-    );
-    cardDec.append(
-      decHead,
-      renderSwitchControl(
-        "Enable Decision model (decisions-v1)",
-        "Uses a fast System-1 Decision connection (e.g. Jev / Mercury Decide) to detect scene breaks and skip filler turns before calling the full sidecar LLM.",
-        draft.decisionsEnabled,
-        (v) => {
-          draft.decisionsEnabled = v;
-          scheduleAutoSave();
-          render();
-        },
-      ),
-    );
-
-    if (draft.decisionsEnabled) {
-      const decConnField = el("div", "lmem-field");
-      decConnField.append(el("label", "lmem-label", "Decision Connection"));
-      const decConnSlot = el("div", "lmem-control-slot");
-      const decOptions: SpindleSelectOption[] = (state.decisionConnections ?? []).map((c) => ({
-        value: c.id,
-        label: c.name,
-        sublabel: `${c.provider} · ${c.model}`,
-        group: c.provider,
-      }));
-      const onDecConnChange = (val: string) => {
-        draft.decisionConnectionId = val || null;
-        scheduleAutoSave();
-      };
-      const decFallback = () => {
-        decConnSlot.innerHTML = "";
-        const sel = el("select", "lmem-select");
-        const defOpt = el("option", undefined, "Use Default Decision Connection");
-        defOpt.value = "";
-        sel.append(defOpt);
-        for (const c of state!.decisionConnections ?? []) {
-          const opt = el("option", undefined, `${c.name} (${c.provider} · ${c.model})`);
-          opt.value = c.id;
-          if (draft.decisionConnectionId === c.id) opt.selected = true;
-          sel.append(opt);
-        }
-        sel.addEventListener("change", () => onDecConnChange(sel.value));
-        decConnSlot.append(sel);
-      };
-      if (typeof ctx.components?.mountSelect === "function") {
-        queueMount(
-          () =>
-            ctx.components.mountSelect(decConnSlot, {
-              value: draft.decisionConnectionId ?? "",
-              options: decOptions,
-              placeholder: "Use Default Decision Connection",
-              searchPlaceholder: "Search Decision connections…",
-              emptyMessage: "No Decision connections configured in Lumiverse Settings.",
-              clearable: true,
-              clearLabel: "Use Default Decision Connection",
-              ariaLabel: "Decision connection",
-              onChange: onDecConnChange,
-            }),
-          decFallback,
-        );
-      } else {
-        decFallback();
-      }
-      decConnField.append(decConnSlot);
-
-      const decRow = el("div", "lmem-field-row");
-      const decModelField = el("div", "lmem-field");
-      decModelField.append(el("label", "lmem-label", "Decision Model Override"));
-      const decModelIn = el("input", "lmem-input");
-      decModelIn.placeholder = "Connection default";
-      decModelIn.value = draft.decisionModel;
-      decModelIn.addEventListener("input", () => {
-        draft.decisionModel = decModelIn.value.trim();
-        scheduleAutoSave();
-      });
-      decModelField.append(decModelIn);
-
-      decRow.append(
-        decModelField,
-        renderNumberField(
-          "Confidence floor",
-          draft.decisionConfidenceFloor,
-          0.5,
-          0.95,
-          0.05,
-          false,
-          (n) => {
-            draft.decisionConfidenceFloor = n;
-            scheduleAutoSave();
-          },
-          "Higher = stricter (default 0.65).",
-        ),
+    // Card 2.5: Native Decision Model — only shown when at least one Decision gate can actually fire!
+    const perTurnMode = currentMode === "immediate" || currentMode === "lagged";
+    const showDecisionCard = draft.sealOnSceneShifts || perTurnMode;
+    if (showDecisionCard) {
+      const cardDec = el("div", "lmem-card");
+      const decHead = el("div", "lmem-card-head");
+      decHead.append(
+        el("span", "lmem-section-title", "Decision Model (Fast Gating Engine)"),
+        pill(draft.decisionsEnabled ? (state.permissions.decisions ? "Active" : "Needs Permission") : "Optional", draft.decisionsEnabled ? (state.permissions.decisions ? "good" : "warn") : "default"),
       );
-
-      const decTestRow = el("div", "lmem-toolbar");
-      decTestRow.append(
-        btn(
-          "Test Decision Model",
-          async () => {
-            decisionTestResult = null;
-            try {
-              const res = await request<Extract<BackendToFrontend, { type: "test_decisions_result" }>>({
-                type: "test_decisions",
-                requestId: createReqId(),
-                settings: draft,
-              });
-              decisionTestResult = { ok: res.ok, message: `${res.message}${res.model ? ` (${res.model})` : ""}` };
-              render();
-            } catch (err) {
-              decisionTestResult = { ok: false, message: err instanceof Error ? err.message : String(err) };
-              render();
-            }
-          },
-          "default",
-          { small: true, icon: "zap" },
-        ),
-      );
-      if (decisionTestResult) {
-        decTestRow.append(
-          pill(decisionTestResult.ok ? "OK" : "Failed", decisionTestResult.ok ? "good" : "danger"),
-          el("span", "lmem-hint", decisionTestResult.message),
-        );
-      }
-
+      const activeGatesSummary = [
+        draft.sealOnSceneShifts ? "Scene-break detection" : null,
+        perTurnMode && draft.decisionSkipFiller ? "Filler-turn skip" : null,
+      ].filter(Boolean);
+      const decDesc =
+        draft.sealOnSceneShifts && perTurnMode
+          ? "Optional ~50ms classifier (Jev / Mercury Decide) that detects scene breaks and skips filler turns before calling the full sidecar LLM."
+          : draft.sealOnSceneShifts
+            ? "Optional ~50ms classifier (Jev / Mercury Decide) that detects clean scene breaks without running full sidecar LLM calls."
+            : "Optional ~50ms classifier (Jev / Mercury Decide) that skips pure banter/filler turns before calling the full sidecar LLM.";
       cardDec.append(
-        decConnField,
-        decRow,
+        decHead,
         renderSwitchControl(
-          "Detect scene breaks",
-          "Uses the Decision model to pinpoint natural chapter boundaries (works even in Window Only mode).",
-          draft.decisionSceneBreaks,
+          "Use Decision model",
+          decDesc,
+          draft.decisionsEnabled,
           (v) => {
-            draft.decisionSceneBreaks = v;
+            draft.decisionsEnabled = v;
             scheduleAutoSave();
             render();
           },
         ),
-        renderSwitchControl(
-          "Skip filler turns",
-          "Skips full sidecar LLM extraction on pure banter/atmosphere turns with no durable state change or verbatim anchor.",
-          draft.decisionSkipFiller,
-          (v) => {
-            draft.decisionSkipFiller = v;
-            scheduleAutoSave();
-          },
-        ),
-        decTestRow,
       );
+
+      if (draft.decisionsEnabled) {
+        const decConnField = el("div", "lmem-field");
+        decConnField.append(el("label", "lmem-label", "Decision Connection"));
+        const decConnSlot = el("div", "lmem-control-slot");
+        const decOptions: SpindleSelectOption[] = (state.decisionConnections ?? []).map((c) => ({
+          value: c.id,
+          label: c.name,
+          sublabel: `${c.provider} · ${c.model}`,
+          group: c.provider,
+        }));
+        const onDecConnChange = (val: string) => {
+          draft.decisionConnectionId = val || null;
+          scheduleAutoSave();
+        };
+        const decFallback = () => {
+          decConnSlot.innerHTML = "";
+          const sel = el("select", "lmem-select");
+          const defOpt = el("option", undefined, "Use Default Decision Connection");
+          defOpt.value = "";
+          sel.append(defOpt);
+          for (const c of state!.decisionConnections ?? []) {
+            const opt = el("option", undefined, `${c.name} (${c.provider} · ${c.model})`);
+            opt.value = c.id;
+            if (draft.decisionConnectionId === c.id) opt.selected = true;
+            sel.append(opt);
+          }
+          sel.addEventListener("change", () => onDecConnChange(sel.value));
+          decConnSlot.append(sel);
+        };
+        if (typeof ctx.components?.mountSelect === "function") {
+          queueMount(
+            () =>
+              ctx.components.mountSelect(decConnSlot, {
+                value: draft.decisionConnectionId ?? "",
+                options: decOptions,
+                placeholder: "Use Default Decision Connection",
+                searchPlaceholder: "Search Decision connections…",
+                emptyMessage: "No Decision connections configured in Lumiverse Settings.",
+                clearable: true,
+                clearLabel: "Use Default Decision Connection",
+                ariaLabel: "Decision connection",
+                onChange: onDecConnChange,
+              }),
+            decFallback,
+          );
+        } else {
+          decFallback();
+        }
+        decConnField.append(decConnSlot);
+
+        const decRow = el("div", "lmem-field-row");
+        const decModelField = el("div", "lmem-field");
+        decModelField.append(el("label", "lmem-label", "Decision Model Override"));
+        const decModelIn = el("input", "lmem-input");
+        decModelIn.placeholder = "Connection default";
+        decModelIn.value = draft.decisionModel;
+        decModelIn.addEventListener("input", () => {
+          draft.decisionModel = decModelIn.value.trim();
+          scheduleAutoSave();
+        });
+        decModelField.append(decModelIn);
+
+        decRow.append(
+          decModelField,
+          renderNumberField(
+            "Confidence floor",
+            draft.decisionConfidenceFloor,
+            0.5,
+            0.95,
+            0.05,
+            false,
+            (n) => {
+              draft.decisionConfidenceFloor = n;
+              scheduleAutoSave();
+            },
+            "Higher = stricter (default 0.65).",
+          ),
+        );
+
+        const decTestRow = el("div", "lmem-toolbar");
+        decTestRow.append(
+          btn(
+            "Test Decision Model",
+            async () => {
+              decisionTestResult = null;
+              try {
+                const res = await request<Extract<BackendToFrontend, { type: "test_decisions_result" }>>({
+                  type: "test_decisions",
+                  requestId: createReqId(),
+                  settings: draft,
+                });
+                decisionTestResult = { ok: res.ok, message: `${res.message}${res.model ? ` (${res.model})` : ""}` };
+                render();
+              } catch (err) {
+                decisionTestResult = { ok: false, message: err instanceof Error ? err.message : String(err) };
+                render();
+              }
+            },
+            "default",
+            { small: true, icon: "zap" },
+          ),
+        );
+        if (decisionTestResult) {
+          decTestRow.append(
+            pill(decisionTestResult.ok ? "OK" : "Failed", decisionTestResult.ok ? "good" : "danger"),
+            el("span", "lmem-hint", decisionTestResult.message),
+          );
+        }
+
+        cardDec.append(decConnField, decRow);
+        if (perTurnMode) {
+          cardDec.append(
+            renderSwitchControl(
+              "Skip filler turns",
+              "Skips full sidecar LLM extraction on pure banter/atmosphere turns with no durable state change or verbatim anchor.",
+              draft.decisionSkipFiller,
+              (v) => {
+                draft.decisionSkipFiller = v;
+                scheduleAutoSave();
+                render();
+              },
+            ),
+          );
+        }
+        cardDec.append(
+          el("div", "lmem-hint", `Active gates: ${activeGatesSummary.join(" + ") || "None"}.`),
+          decTestRow,
+        );
+      }
+      view.append(cardDec);
     }
-    view.append(cardDec);
 
     // Card 3: Core Memory Behavior
     const card3 = el("div", "lmem-card");

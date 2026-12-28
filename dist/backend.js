@@ -3125,7 +3125,7 @@ async function reconcileChat(userId, chatId, options) {
     timeline.error = null;
     const decisionsReady = settings.decisionsEnabled && hasPermission("decisions") && typeof spindle.decisions?.evaluate === "function";
     const isWindowed = timeline.updateMode === "windowed" && !options?.forceSync && !options?.rebuild;
-    if (isWindowed && decisionsReady && settings.decisionSceneBreaks && settings.sealOnSceneShifts) {
+    if (isWindowed && decisionsReady && settings.sealOnSceneShifts) {
       const transcript = selectTranscriptMessages(messages);
       const covered = /* @__PURE__ */ new Set([
         ...(timeline.volumes ?? []).flatMap((v) => v.sourceMessageIds),
@@ -3185,7 +3185,7 @@ async function reconcileChat(userId, chatId, options) {
       for (let i = 0; i < eligiblePending.length; i += batchSize) {
         ctrl.signal.throwIfAborted();
         const batch = eligiblePending.slice(i, i + batchSize);
-        if (decisionsReady && (settings.decisionSkipFiller || settings.decisionSceneBreaks && settings.sealOnSceneShifts) && !isWindowed && !options?.rebuild) {
+        if (decisionsReady && (settings.decisionSkipFiller || settings.sealOnSceneShifts) && !isWindowed && !options?.rebuild) {
           const firstIdx = transcript.findIndex((m) => m.id === batch[0].id);
           const priorCtx = firstIdx > 0 ? transcript.slice(Math.max(0, firstIdx - 4), firstIdx) : [];
           busyPhases.set(k, `Decision gate (${Math.min(i + batch.length, eligiblePending.length)}/${eligiblePending.length})\u2026`);
@@ -3195,7 +3195,7 @@ async function reconcileChat(userId, chatId, options) {
             settings,
             priorContextMessages: priorCtx,
             candidateMessages: batch,
-            askSceneBoundary: settings.decisionSceneBreaks && settings.sealOnSceneShifts,
+            askSceneBoundary: settings.sealOnSceneShifts,
             askWorthExtracting: settings.decisionSkipFiller,
             signal: ctrl.signal
           });
