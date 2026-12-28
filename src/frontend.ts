@@ -1,4 +1,8 @@
-import type { SpindleFrontendContext } from "lumiverse-spindle-types";
+import type {
+  SpindleFrontendContext,
+  SpindleMountedComponent,
+  SpindleSelectOption,
+} from "lumiverse-spindle-types";
 import type {
   ArcRecord,
   BackendToFrontend,
@@ -16,8 +20,36 @@ import { LUMI_MEMORY_CSS } from "./ui/styles";
 
 type MainTab = "chronicle" | "ledger" | "preview" | "diagnostics" | "settings";
 type LedgerSubTab = "facts" | "threads" | "secrets" | "relations";
+type SaveStatus = "saved" | "dirty" | "saving" | "error";
 
-const LEDGER_ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21.5z"/><path d="M4 5.5v16"/><path d="M8.5 7.5h7"/><path d="M8.5 11.5h7"/><path d="M8.5 15.5h4.5"/></svg>`;
+const BRAND_ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21.5z"/><path d="M4 5.5v16"/><path d="M8.5 7.5h7"/><path d="M8.5 11.5h7"/><path d="M8.5 15.5h4.5"/></svg>`;
+
+const ICONS: Record<string, string> = {
+  chronicle: `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"><path d="M3 2.5h9a1.5 1.5 0 0 1 1.5 1.5v9.5H4.5A1.5 1.5 0 0 0 3 15V2.5z"/><path d="M6 5.5h4.5M6 8.5h4.5M6 11.2h2.8"/></svg>`,
+  ledger: `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"><rect x="2.2" y="2.2" width="11.6" height="11.6" rx="2"/><path d="M5.5 6h5M5.5 8.8h5M5.5 11.5h3"/></svg>`,
+  preview: `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"><path d="M1.6 8s2.3-3.8 6.4-3.8S14.4 8 14.4 8s-2.3 3.8-6.4 3.8S1.6 8 1.6 8z"/><circle cx="8" cy="8" r="1.7"/></svg>`,
+  health: `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"><path d="M1.8 8.5h2.7l1.5-4.2 2.4 7.4 1.6-3.2h4.2"/></svg>`,
+  settings: `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"><path d="M2 4h3M8 4h6M2 12h6M11 12h3"/><circle cx="6.5" cy="4" r="1.5"/><circle cx="9.5" cy="12" r="1.5"/></svg>`,
+  sync: `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9"/><path d="M13.5 2.5v3h-3"/></svg>`,
+  pause: `<svg viewBox="0 0 16 16" fill="currentColor"><rect x="4" y="3" width="2.6" height="10" rx=".8"/><rect x="9.4" y="3" width="2.6" height="10" rx=".8"/></svg>`,
+  play: `<svg viewBox="0 0 16 16" fill="currentColor"><path d="M4.2 2.9v10.2c0 .8.9 1.2 1.5.8l7-5.1a1 1 0 0 0 0-1.6l-7-5.1c-.6-.4-1.5 0-1.5.8z"/></svg>`,
+  plus: `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M8 3v10M3 8h10"/></svg>`,
+  edit: `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11.8V14h2.2L13 6.2 9.8 3 2 10.8z"/><path d="M8.8 4l3.2 3.2"/></svg>`,
+  pin: `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"><path d="M5 2.5h6M6 2.5v4L4.5 8v1h7V8L10 6.5v-4M8 9v4.5"/></svg>`,
+  lock: `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="10" height="7" rx="1.4"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/></svg>`,
+  check: `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M3.2 8.4l3.1 3.1 6.5-6.8"/></svg>`,
+  trash: `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4.5h10M6 2.5h4l.5 2H5.5l.5-2zM4.5 4.5l.6 9h5.8l.6-9M6.7 7v4M9.3 7v4"/></svg>`,
+  chevron: `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 6.5L8 9.5l3-3"/></svg>`,
+  search: `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="7.2" cy="7.2" r="4.5"/><path d="M10.8 10.8l3 3"/></svg>`,
+  shield: `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"><path d="M8 1.8l5 2v4.3c0 3-2.1 5.3-5 6.2-2.9-.9-5-3.2-5-6.2V3.8l5-2z"/></svg>`,
+  spark: `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M8 1.8c.3 2.5 1.7 3.9 4.2 4.2C9.7 6.3 8.3 7.7 8 10.2 7.7 7.7 6.3 6.3 3.8 6 6.3 5.7 7.7 4.3 8 1.8z"/></svg>`,
+  copy: `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"><rect x="5.5" y="5.5" width="8" height="8" rx="1.4"/><path d="M10.5 5.5V3.9A1.4 1.4 0 0 0 9.1 2.5H3.9A1.4 1.4 0 0 0 2.5 3.9v5.2a1.4 1.4 0 0 0 1.4 1.4h1.6"/></svg>`,
+  download: `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.5v7.5M5 7.5l3 3 3-3M2.5 12.5h11"/></svg>`,
+  upload: `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 10V2.5M5 5.5l3-3 3 3M2.5 12.5h11"/></svg>`,
+  book: `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 3.2A1.7 1.7 0 0 1 4.2 1.5h9.3v11H4.2a1.7 1.7 0 0 0-1.7 1.7v-11z"/><path d="M2.5 12.5v1.7A1.3 1.3 0 0 0 3.8 15.5h9.7"/></svg>`,
+  layers: `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.2l5.8 3-5.8 3-5.8-3 5.8-3z"/><path d="M2.2 8.2L8 11.2l5.8-3M2.2 11.2L8 14.2l5.8-3"/></svg>`,
+  zap: `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 1.8L3.4 9h4.2L7 14.2 12.6 7H8.4L9 1.8z"/></svg>`,
+};
 
 function el<K extends keyof HTMLElementTagNameMap>(
   tag: K,
@@ -30,23 +62,58 @@ function el<K extends keyof HTMLElementTagNameMap>(
   return node;
 }
 
+function icon(name: string, small = false): HTMLSpanElement {
+  const span = el("span", small ? "lmem-icon lmem-icon-sm" : "lmem-icon");
+  span.setAttribute("aria-hidden", "true");
+  span.innerHTML = ICONS[name] ?? "";
+  return span;
+}
+
+function iconBtn(
+  iconName: string,
+  label: string,
+  onClick: (event: MouseEvent) => void,
+  extraClass = "",
+): HTMLButtonElement {
+  const button = el("button", `lmem-icon-btn ${extraClass}`.trim());
+  button.type = "button";
+  button.title = label;
+  button.setAttribute("aria-label", label);
+  button.append(icon(iconName, extraClass.includes("lmem-icon-btn-xs")));
+  button.addEventListener("click", (e) => {
+    e.stopPropagation();
+    onClick(e);
+  });
+  return button;
+}
+
 function btn(
   label: string,
   onClick: () => void,
   variant: "default" | "primary" | "danger" | "quiet" = "default",
-  small = false,
+  options?: { small?: boolean; icon?: string; disabled?: boolean },
 ): HTMLButtonElement {
   const classes = ["lmem-btn"];
   if (variant !== "default") classes.push(`lmem-btn-${variant}`);
-  if (small) classes.push("lmem-btn-sm");
-  const button = el("button", classes.join(" "), label);
+  if (options?.small) classes.push("lmem-btn-sm");
+  const button = el("button", classes.join(" "));
   button.type = "button";
+  if (options?.disabled) button.disabled = true;
+  if (options?.icon) button.append(icon(options.icon, true));
+  button.append(document.createTextNode(label));
   button.addEventListener("click", onClick);
   return button;
 }
 
 function pill(text: string, tone: "default" | "good" | "accent" | "warn" | "danger" = "default"): HTMLSpanElement {
-  return el("span", tone === "default" ? "lmem-pill" : `lmem-pill lmem-pilmem-${tone}`, text);
+  return el("span", tone === "default" ? "lmem-pill" : `lmem-pill lmem-pill-${tone}`, text);
+}
+
+function initials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return "?";
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
 }
 
 function safeActiveChat(ctx: SpindleFrontendContext): { chatId: string | null; characterId: string | null } {
@@ -84,6 +151,15 @@ function downloadJson(filename: string, data: unknown): void {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+async function copyToClipboard(text: string): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export function setup(ctx: SpindleFrontendContext): () => void {
   ctx.deferReady();
   const cleanups: Array<() => void> = [];
@@ -103,7 +179,7 @@ export function setup(ctx: SpindleFrontendContext): () => void {
     description: "Cache-native, event-sourced long-term memory, delta chapters, verbatim anchors, and epistemic secrets",
     keywords: ["memory", "ledger", "chronicle", "chapters", "arcs", "volumes", "secrets", "anchors", "cache"],
     guide: LUMI_MEMORY_GUIDE,
-    iconSvg: LEDGER_ICON,
+    iconSvg: BRAND_ICON,
   });
   cleanups.push(() => drawer.destroy());
 
@@ -120,14 +196,49 @@ export function setup(ctx: SpindleFrontendContext): () => void {
   let noticeTimer: ReturnType<typeof setTimeout> | null = null;
   let previewData: PromptCompilationPreview | null = null;
   let settingsDraft: LumiMemorySettings | null = null;
-  let settingsDirty = false;
+  let saveStatus: SaveStatus = "saved";
+  let autoSaveTimer: ReturnType<typeof setTimeout> | null = null;
   let testResult: { ok: boolean; message: string } | null = null;
+  let ledgerListHost: HTMLElement | null = null;
+  const openChronicleIds = new Set<string>();
+
+  const mountedComponents = new Set<SpindleMountedComponent<unknown>>();
+  let pendingMounts: Array<() => void> = [];
 
   const pendingRequests = new Map<
     string,
     { resolve: (msg: BackendToFrontend) => void; reject: (err: Error) => void; timer: ReturnType<typeof setTimeout> }
   >();
   const openModals = new Set<ReturnType<typeof ctx.ui.showModal>>();
+
+  function destroyMountedComponents(): void {
+    for (const handle of mountedComponents) {
+      try {
+        handle.destroy();
+      } catch {
+        // Ignore teardown errors on detached containers.
+      }
+    }
+    mountedComponents.clear();
+    pendingMounts = [];
+  }
+
+  function queueMount<T>(factory: () => SpindleMountedComponent<T>, fallback: () => void): void {
+    pendingMounts.push(() => {
+      try {
+        const handle = factory();
+        mountedComponents.add(handle as SpindleMountedComponent<unknown>);
+      } catch {
+        fallback();
+      }
+    });
+  }
+
+  function flushMounts(): void {
+    const queue = pendingMounts;
+    pendingMounts = [];
+    for (const fn of queue) fn();
+  }
 
   function activeConnectionId(): string | null {
     try {
@@ -166,6 +277,19 @@ export function setup(ctx: SpindleFrontendContext): () => void {
     render();
   }
 
+  function updateBadge(): void {
+    const tl = state?.timeline;
+    if (!tl || !tl.active) {
+      drawer.setBadge(null);
+      return;
+    }
+    if (tl.health === "error") drawer.setBadge("!");
+    else if (state?.busy.working) drawer.setBadge("•••");
+    else if (tl.paused) drawer.setBadge("Ⅱ");
+    else if (tl.pendingMessageCount > 0) drawer.setBadge(String(tl.pendingMessageCount));
+    else drawer.setBadge(null);
+  }
+
   function syncContext(): void {
     const active = safeActiveChat(ctx);
     send({
@@ -176,13 +300,64 @@ export function setup(ctx: SpindleFrontendContext): () => void {
     });
   }
 
+  async function persistDraftSettings(showToast = false): Promise<void> {
+    if (!settingsDraft) return;
+    if (autoSaveTimer) {
+      clearTimeout(autoSaveTimer);
+      autoSaveTimer = null;
+    }
+    saveStatus = "saving";
+    updateSavePill();
+    try {
+      const res = await request<Extract<BackendToFrontend, { type: "settings_saved" }>>({
+        type: "save_settings",
+        requestId: createReqId(),
+        chatId: state?.activeChatId ?? null,
+        patch: { ...settingsDraft },
+      });
+      settingsDraft = { ...res.settings };
+      saveStatus = "saved";
+      updateSavePill();
+      if (showToast) showNotice("success", "LumiMemory settings saved.");
+    } catch (err) {
+      saveStatus = "error";
+      updateSavePill();
+      showNotice("error", err instanceof Error ? err.message : String(err));
+    }
+  }
+
+  let saveStatusNode: HTMLElement | null = null;
+  function updateSavePill(): void {
+    if (!saveStatusNode) return;
+    if (saveStatus === "saving") {
+      saveStatusNode.className = "lmem-pill lmem-pill-accent";
+      saveStatusNode.textContent = "Saving…";
+    } else if (saveStatus === "dirty") {
+      saveStatusNode.className = "lmem-pill lmem-pill-warn";
+      saveStatusNode.textContent = "Unsaved changes";
+    } else if (saveStatus === "error") {
+      saveStatusNode.className = "lmem-pill lmem-pill-danger";
+      saveStatusNode.textContent = "Save failed";
+    } else {
+      saveStatusNode.className = "lmem-pill lmem-pill-good";
+      saveStatusNode.textContent = "All changes saved";
+    }
+  }
+
+  function scheduleAutoSave(): void {
+    saveStatus = "dirty";
+    updateSavePill();
+    if (autoSaveTimer) clearTimeout(autoSaveTimer);
+    autoSaveTimer = setTimeout(() => {
+      autoSaveTimer = null;
+      void persistDraftSettings(false);
+    }, 500);
+  }
+
   function openModal(title: string, build: (body: HTMLElement, close: () => void) => void): void {
     const content = el("div", "lmem-root lmem-form");
-    const modal = ctx.ui.showModal({
-      title,
-      width: 480,
-      maxHeight: 580,
-    });
+    content.style.padding = "4px 2px";
+    const modal = ctx.ui.showModal({ title, width: 490, maxHeight: 600 });
     modal.root.appendChild(content);
     openModals.add(modal);
     const close = () => {
@@ -190,6 +365,91 @@ export function setup(ctx: SpindleFrontendContext): () => void {
       modal.dismiss();
     };
     build(content, close);
+  }
+
+  function renderSwitchControl(
+    label: string,
+    desc: string,
+    checked: boolean,
+    onChange: (val: boolean) => void,
+  ): HTMLElement {
+    const row = el("div", "lmem-switch-row");
+    const copy = el("div", "lmem-switch-copy");
+    copy.append(el("strong", undefined, label), el("span", undefined, desc));
+    const slot = el("div");
+
+    const fallback = () => {
+      slot.innerHTML = "";
+      const wrap = el("label", "lmem-fallback-toggle");
+      const cb = el("input");
+      cb.type = "checkbox";
+      cb.checked = checked;
+      cb.setAttribute("aria-label", label);
+      cb.addEventListener("change", () => onChange(cb.checked));
+      wrap.append(cb, el("span", "lmem-fallback-track"));
+      slot.append(wrap);
+    };
+
+    if (typeof ctx.components?.mountSwitch === "function") {
+      queueMount(
+        () => ctx.components.mountSwitch(slot, { checked, size: "md", ariaLabel: label, onChange }),
+        fallback,
+      );
+    } else {
+      fallback();
+    }
+    row.append(copy, slot);
+    return row;
+  }
+
+  function renderNumberField(
+    label: string,
+    value: number,
+    min: number,
+    max: number,
+    step: number,
+    integer: boolean,
+    onChange: (val: number) => void,
+    hint?: string,
+  ): HTMLElement {
+    const field = el("div", "lmem-field");
+    field.append(el("label", "lmem-label", label));
+    const slot = el("div", "lmem-control-slot");
+    const fallback = () => {
+      slot.innerHTML = "";
+      const inp = el("input", "lmem-input");
+      inp.type = "number";
+      inp.min = String(min);
+      inp.max = String(max);
+      inp.step = String(step);
+      inp.value = String(value);
+      inp.addEventListener("input", () => {
+        const parsed = Number(inp.value);
+        if (Number.isFinite(parsed)) onChange(parsed);
+      });
+      slot.append(inp);
+    };
+    if (typeof ctx.components?.mountNumberStepper === "function") {
+      queueMount(
+        () =>
+          ctx.components.mountNumberStepper(slot, {
+            value,
+            min,
+            max,
+            step,
+            integer,
+            onChange: (next) => {
+              if (next !== null && Number.isFinite(next)) onChange(next);
+            },
+          }),
+        fallback,
+      );
+    } else {
+      fallback();
+    }
+    field.append(slot);
+    if (hint) field.append(el("div", "lmem-hint", hint));
+    return field;
   }
 
   function openSceneModal(): void {
@@ -215,11 +475,13 @@ export function setup(ctx: SpindleFrontendContext): () => void {
       body.append(
         wrap("Location", locIn),
         wrap("Time / Date Cue", timeIn),
-        wrap("Present Cast (comma-separated)", castIn, "Used for epistemic secret isolation & 1-hop entity recall."),
+        wrap("Present Cast (comma-separated)", castIn, "Drives epistemic secret isolation and 1-hop entity recall."),
         wrap("Atmosphere / Mood", moodIn),
       );
       const row = el("div", "lmem-toolbar");
+      row.style.justifyContent = "flex-end";
       row.append(
+        btn("Cancel", close, "quiet"),
         btn(
           "Save Scene",
           () => {
@@ -234,8 +496,8 @@ export function setup(ctx: SpindleFrontendContext): () => void {
             close();
           },
           "primary",
+          { icon: "check" },
         ),
-        btn("Cancel", close, "quiet"),
       );
       body.append(row);
     });
@@ -252,7 +514,6 @@ export function setup(ctx: SpindleFrontendContext): () => void {
         if (hint) f.append(el("div", "lmem-hint", hint));
         return f;
       };
-
       const fields: Record<string, HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement> = {};
 
       if (kind === "fact") {
@@ -314,7 +575,7 @@ export function setup(ctx: SpindleFrontendContext): () => void {
         fields.falseBeliefs = fbIn;
         body.append(
           wrap("Secret Summary", sumIn),
-          wrap("Known By (comma-separated)", knownIn, "In strict epistemic mode, secret is only injected when a knower is present."),
+          wrap("Known By (comma-separated)", knownIn, "In strict epistemic mode, only injected when a knower is present."),
           wrap("Concealed From (comma-separated)", hiddenIn),
           wrap("False Beliefs (Actor: Belief per line)", fbIn),
         );
@@ -333,7 +594,7 @@ export function setup(ctx: SpindleFrontendContext): () => void {
         fields.stance = stanceIn;
         fields.summary = sumIn;
         body.append(wrap("From", fromIn), wrap("To", toIn), wrap("Stance (e.g. wary ally, estranged)", stanceIn), wrap("Summary", sumIn));
-      } else if (kind === "anchor") {
+      } else {
         const kindSel = el("select", "lmem-select");
         for (const k of ["vow", "nickname", "injury", "item", "hook", "quote"]) {
           const opt = el("option", undefined, k);
@@ -354,14 +615,16 @@ export function setup(ctx: SpindleFrontendContext): () => void {
         fields.entities = entIn;
         body.append(
           wrap("Anchor Type", kindSel),
-          wrap("Exact Verbatim Detail / Quote", quoteIn, "Never re-summarized across Chapter → Arc rollups."),
+          wrap("Exact Verbatim Detail / Quote", quoteIn, "Preserved verbatim across Chapter → Arc → Volume rollups."),
           wrap("Context Note", noteIn),
           wrap("Entities (comma-separated)", entIn),
         );
       }
 
       const row = el("div", "lmem-toolbar");
+      row.style.justifyContent = "flex-end";
       row.append(
+        btn("Cancel", close, "quiet"),
         btn(
           "Save",
           () => {
@@ -394,7 +657,7 @@ export function setup(ctx: SpindleFrontendContext): () => void {
               data.to = fields.to.value.trim();
               data.stance = fields.stance.value.trim();
               data.summary = fields.summary.value.trim();
-            } else if (kind === "anchor") {
+            } else {
               data.kind = fields.kind.value;
               data.quote = fields.quote.value.trim();
               data.note = fields.note.value.trim();
@@ -404,8 +667,8 @@ export function setup(ctx: SpindleFrontendContext): () => void {
             close();
           },
           "primary",
+          { icon: "check" },
         ),
-        btn("Cancel", close, "quiet"),
       );
       body.append(row);
     });
@@ -420,22 +683,29 @@ export function setup(ctx: SpindleFrontendContext): () => void {
       const sumIn = el("textarea", "lmem-textarea");
       sumIn.rows = 6;
       sumIn.value = chapter.deltaSummary;
-      const lockCheck = el("input");
-      lockCheck.type = "checkbox";
-      lockCheck.checked = chapter.locked;
-      const lockRow = el("label", "lmem-toggle");
-      const copy = el("div", "lmem-toggle-copy");
-      copy.append(el("strong", undefined, "Lock Chapter"), el("span", undefined, "Prevents automatic pruning or rebuild overwrites."));
-      lockRow.append(copy, lockCheck);
+      let locked = chapter.locked;
 
       const f1 = el("div", "lmem-field");
       f1.append(el("label", "lmem-label", "Title"), titleIn);
       const f2 = el("div", "lmem-field");
       f2.append(el("label", "lmem-label", "Delta Summary"), sumIn);
-      body.append(f1, f2, lockRow);
 
+      const lockWrap = el("label", "lmem-switch-row");
+      const copy = el("div", "lmem-switch-copy");
+      copy.append(el("strong", undefined, "Lock Chapter"), el("span", undefined, "Protects this chapter from automatic pruning or rebuilds."));
+      const toggle = el("span", "lmem-fallback-toggle");
+      const cb = el("input");
+      cb.type = "checkbox";
+      cb.checked = locked;
+      cb.addEventListener("change", () => (locked = cb.checked));
+      toggle.append(cb, el("span", "lmem-fallback-track"));
+      lockWrap.append(copy, toggle);
+
+      body.append(f1, f2, lockWrap);
       const row = el("div", "lmem-toolbar");
+      row.style.justifyContent = "flex-end";
       row.append(
+        btn("Cancel", close, "quiet"),
         btn(
           "Save Chapter",
           () => {
@@ -445,13 +715,13 @@ export function setup(ctx: SpindleFrontendContext): () => void {
               chapterId: chapter.id,
               title: titleIn.value,
               deltaSummary: sumIn.value,
-              locked: lockCheck.checked,
+              locked,
             });
             close();
           },
           "primary",
+          { icon: "check" },
         ),
-        btn("Cancel", close, "quiet"),
       );
       body.append(row);
     });
@@ -466,22 +736,29 @@ export function setup(ctx: SpindleFrontendContext): () => void {
       const sumIn = el("textarea", "lmem-textarea");
       sumIn.rows = 7;
       sumIn.value = arc.summary;
-      const lockCheck = el("input");
-      lockCheck.type = "checkbox";
-      lockCheck.checked = arc.locked;
-      const lockRow = el("label", "lmem-toggle");
-      const copy = el("div", "lmem-toggle-copy");
-      copy.append(el("strong", undefined, "Lock Arc"), el("span", undefined, "Keep this arc fixed across rebuilds."));
-      lockRow.append(copy, lockCheck);
+      let locked = arc.locked;
 
       const f1 = el("div", "lmem-field");
       f1.append(el("label", "lmem-label", "Title"), titleIn);
       const f2 = el("div", "lmem-field");
       f2.append(el("label", "lmem-label", "Arc Summary"), sumIn);
-      body.append(f1, f2, lockRow);
 
+      const lockWrap = el("label", "lmem-switch-row");
+      const copy = el("div", "lmem-switch-copy");
+      copy.append(el("strong", undefined, "Lock Arc"), el("span", undefined, "Keep this arc fixed across rebuilds."));
+      const toggle = el("span", "lmem-fallback-toggle");
+      const cb = el("input");
+      cb.type = "checkbox";
+      cb.checked = locked;
+      cb.addEventListener("change", () => (locked = cb.checked));
+      toggle.append(cb, el("span", "lmem-fallback-track"));
+      lockWrap.append(copy, toggle);
+
+      body.append(f1, f2, lockWrap);
       const row = el("div", "lmem-toolbar");
+      row.style.justifyContent = "flex-end";
       row.append(
+        btn("Cancel", close, "quiet"),
         btn(
           "Save Arc",
           () => {
@@ -491,57 +768,58 @@ export function setup(ctx: SpindleFrontendContext): () => void {
               arcId: arc.id,
               title: titleIn.value,
               summary: sumIn.value,
-              locked: lockCheck.checked,
+              locked,
             });
             close();
           },
           "primary",
+          { icon: "check" },
         ),
-        btn("Cancel", close, "quiet"),
       );
       body.append(row);
     });
   }
 
   function renderHeader(): HTMLElement {
-    const header = el("div", "lmem-header");
+    const header = el("header", "lmem-header");
     const mark = el("div", "lmem-mark");
-    mark.innerHTML = LEDGER_ICON;
+    mark.innerHTML = BRAND_ICON;
 
-    const copy = el("div");
+    const copy = el("div", "lmem-brand-copy");
     const row = el("div", "lmem-title-row");
     row.append(el("span", "lmem-eyebrow", "LumiMemory"));
     const tl = state?.timeline;
-    if (state?.busy.working) {
-      row.append(pill("Working", "accent"));
-    } else if (tl?.health === "ready") {
-      row.append(pill("Ready", "good"));
-    } else if (tl?.health === "paused") {
-      row.append(pill("Paused", "warn"));
-    } else if (tl?.health === "waiting") {
-      row.append(pill(`${tl.pendingMessageCount} Pending`, "warn"));
-    } else if (tl?.health === "error") {
-      row.append(pill("Error", "danger"));
-    } else {
-      row.append(pill("Inactive"));
-    }
-    copy.append(row);
+    if (state?.busy.working) row.append(pill("Working", "accent"));
+    else if (tl?.health === "ready") row.append(pill("Ready", "good"));
+    else if (tl?.health === "paused") row.append(pill("Paused", "warn"));
+    else if (tl?.health === "waiting") row.append(pill(`${tl.pendingMessageCount} Pending`, "warn"));
+    else if (tl?.health === "error") row.append(pill("Error", "danger"));
+    else row.append(pill("Inactive"));
+
     copy.append(
+      row,
       el(
         "div",
         "lmem-subtitle",
-        state?.busy.phase ?? (tl?.active ? `Rev ${tl.revision} · Cache-Native Chronicle` : "Event-Sourced Memory Engine"),
+        tl?.active
+          ? `Rev ${tl.revision} · ${tl.updateMode} · ${(tl.volumes ?? []).length}V ${tl.arcs.length}A ${tl.chapters.length}C`
+          : "Cache-native event-sourced memory",
       ),
     );
 
-    const actions = el("div", "lmem-actions");
+    const actions = el("div", "lmem-tool-group");
     if (tl?.active) {
       actions.append(
-        btn(tl.paused ? "Resume" : "Pause", () => send({ type: "pause", chatId: tl.chatId, paused: !tl.paused }), "quiet", true),
-        btn("Sync", () => send({ type: "sync_now", chatId: tl.chatId }), "primary", true),
+        iconBtn(
+          tl.paused ? "play" : "pause",
+          tl.paused ? "Resume LumiMemory" : "Pause LumiMemory",
+          () => send({ type: "pause", chatId: tl.chatId, paused: !tl.paused }),
+          tl.paused ? "active" : "",
+        ),
+        iconBtn("sync", "Sync & reconcile now", () => send({ type: "sync_now", chatId: tl.chatId }), "primary"),
       );
     } else {
-      actions.append(btn("Refresh", syncContext, "quiet", true));
+      actions.append(iconBtn("sync", "Refresh state", syncContext));
     }
 
     header.append(mark, copy, actions);
@@ -549,24 +827,24 @@ export function setup(ctx: SpindleFrontendContext): () => void {
   }
 
   function renderActivationHero(): HTMLElement {
-    const hero = el("div", "lmem-hero");
+    const hero = el("section", "lmem-hero");
+    const visual = el("div", "lmem-hero-visual");
+    const emblem = el("div", "lmem-hero-emblem");
+    emblem.innerHTML = BRAND_ICON;
+    visual.append(el("span", "lmem-hero-ring"), el("span", "lmem-hero-ring inner"), emblem);
+
     hero.append(
-      el("h2", undefined, "Activate LumiMemory on This Chat"),
+      visual,
+      el("h2", undefined, "Activate LumiMemory"),
       el(
         "p",
         undefined,
-        "Non-destructive, splice-in-place delta chapters & arcs in the cached prefix, paired with an event-sourced late-tail ledger for facts, threads, verbatim anchors, and epistemic secrets.",
+        "Non-destructive, cache-native memory: splice immutable Chapters, Arcs & Volumes in the prefix while injecting scene-scoped facts, verbatim anchors, and epistemic secrets at the late tail.",
       ),
     );
 
     const chips = el("div", "lmem-chip-row");
-    for (const label of [
-      "Two-Zone KV Cache",
-      "Event-Sourced Reducer",
-      "Verbatim Anchors",
-      "Epistemic Secrets",
-      "Hash-Pinned Forks",
-    ]) {
+    for (const label of ["Two-Zone KV Cache", "Event-Sourced", "Verbatim Anchors", "Epistemic Secrets", "Swipe & Fork Safe"]) {
       chips.append(pill(label, "accent"));
     }
     hero.append(chips);
@@ -582,41 +860,64 @@ export function setup(ctx: SpindleFrontendContext): () => void {
       hero.append(warn);
     }
 
+    const ctaRow = el("div", "lmem-toolbar");
     if (state?.activeChatId) {
-      hero.append(
+      ctaRow.append(
         btn(
           "Activate on This Chat",
           () => {
             if (state?.activeChatId) send({ type: "activate", chatId: state.activeChatId });
           },
           "primary",
+          { icon: "spark" },
         ),
       );
     } else {
       hero.append(el("div", "lmem-hint", "Open any chat to activate LumiMemory."));
     }
+    ctaRow.append(btn("Configure Sidecar", () => { activeTab = "settings"; render(); }, "quiet", { icon: "settings" }));
+    hero.append(ctaRow);
     return hero;
   }
 
   function renderChronicleView(): HTMLElement {
-    const view = el("div", "lmem-form");
+    const view = el("div", "lmem-view");
     const tl = state?.timeline;
     if (!tl) return view;
 
-    // KPI Grid
     const activeAnchors = Object.values(tl.reduced.anchors).filter((a) => a.status === "active");
     const openThreads = Object.values(tl.reduced.threads).filter((t) => t.status === "open");
     const lastTurn = tl.cache.lastTurn;
 
+    // KPI Grid with live meters
     const kpis = el("div", "lmem-kpi-grid");
-    const makeKpi = (label: string, value: string, sub: string) => {
+    const makeKpi = (label: string, value: string, sub: string, tone: "" | "good" | "accent" = "", meterRatio?: number) => {
       const box = el("div", "lmem-kpi");
-      box.append(el("div", "lmem-kpi-label", label), el("div", "lmem-kpi-val", value), el("div", "lmem-kpi-sub", sub));
+      box.append(el("div", "lmem-kpi-label", label), el("div", `lmem-kpi-val ${tone}`.trim(), value), el("div", "lmem-kpi-sub", sub));
+      if (meterRatio !== undefined) {
+        const meter = el("div", "lmem-meter");
+        const fill = el("div", `lmem-meter-fill ${tone}`.trim());
+        fill.style.width = pct(meterRatio);
+        meter.append(fill);
+        box.append(meter);
+      }
       return box;
     };
     kpis.append(
-      makeKpi("KV Cache Hit", tl.cache.totalTurns > 1 ? pct(tl.cache.hitRate) : "—", `${tl.cache.cacheHits}/${Math.max(0, tl.cache.totalTurns - 1)} turns`),
-      makeKpi("Compression", lastTurn ? pct(lastTurn.compressionRatio) : "—", lastTurn ? `${lastTurn.compiledChronicleTokens + lastTurn.dynamicRecallTokens}t` : "No turns yet"),
+      makeKpi(
+        "KV Cache",
+        tl.cache.totalTurns > 1 ? pct(tl.cache.hitRate) : "—",
+        `${tl.cache.cacheHits}/${Math.max(0, tl.cache.totalTurns - 1)} turns`,
+        tl.cache.hitRate >= 0.7 ? "good" : "",
+        tl.cache.totalTurns > 1 ? tl.cache.hitRate : 0,
+      ),
+      makeKpi(
+        "Saved",
+        lastTurn ? pct(lastTurn.compressionRatio) : "—",
+        lastTurn ? `${lastTurn.compiledChronicleTokens + lastTurn.dynamicRecallTokens}t active` : "Awaiting turn",
+        "accent",
+        lastTurn ? lastTurn.compressionRatio : 0,
+      ),
       makeKpi("Anchors", String(activeAnchors.length), `${openThreads.length} open threads`),
       makeKpi("Pending", String(tl.pendingMessageCount), `${(tl.volumes ?? []).length}V · ${tl.arcs.length}A · ${tl.chapters.length}C`),
     );
@@ -625,138 +926,331 @@ export function setup(ctx: SpindleFrontendContext): () => void {
     // Active Scene Card
     const sceneCard = el("div", "lmem-card");
     const sceneHead = el("div", "lmem-card-head");
-    sceneHead.append(el("span", "lmem-section-title", "Active Scene"), btn("Edit Scene", openSceneModal, "quiet", true));
+    const sceneTitle = el("span", "lmem-section-title");
+    sceneTitle.append(icon("spark", true), document.createTextNode("Active Scene"));
+    sceneHead.append(sceneTitle, iconBtn("edit", "Edit active scene", openSceneModal, "lmem-icon-btn-xs"));
     sceneCard.append(sceneHead);
     const sc = tl.reduced.scene;
     if (sc.location || sc.timeCue || sc.presentCast.length > 0 || sc.mood) {
       const meta = el("div", "lmem-item-meta");
-      if (sc.location) meta.append(pill(`📍 ${sc.location}`));
-      if (sc.timeCue) meta.append(pill(`🕒 ${sc.timeCue}`));
+      if (sc.location) meta.append(pill(sc.location));
+      if (sc.timeCue) meta.append(pill(sc.timeCue));
       if (sc.mood) meta.append(pill(sc.mood, "accent"));
-      sceneCard.append(meta);
+      if (meta.childElementCount > 0) sceneCard.append(meta);
       if (sc.presentCast.length > 0) {
-        sceneCard.append(el("div", "lmem-item-body", `Present: ${sc.presentCast.join(", ")}`));
+        const rail = el("div", "lmem-cast-rail");
+        for (const actor of sc.presentCast) {
+          const chip = el("span", "lmem-cast-chip");
+          chip.append(el("span", "lmem-cast-avatar", initials(actor)), document.createTextNode(actor));
+          rail.append(chip);
+        }
+        sceneCard.append(rail);
       }
     } else {
-      sceneCard.append(el("div", "lmem-hint", "Scene updates automatically as messages are analyzed, or click Edit Scene."));
+      sceneCard.append(el("div", "lmem-hint", "Scene location, time cue, and present cast populate automatically after analysis—or click edit to set manually."));
     }
     view.append(sceneCard);
 
     // Verbatim Anchors Card
     const anchorCard = el("div", "lmem-card");
     const anchorHead = el("div", "lmem-card-head");
-    anchorHead.append(
-      el("span", "lmem-section-title", `Verbatim Anchors (${activeAnchors.length})`),
-      btn("+ Anchor", () => openItemModal("anchor"), "quiet", true),
-    );
+    const anchorTitle = el("span", "lmem-section-title");
+    anchorTitle.append(icon("pin", true), document.createTextNode(`Verbatim Anchors (${activeAnchors.length})`));
+    anchorHead.append(anchorTitle, btn("Add Anchor", () => openItemModal("anchor"), "quiet", { small: true, icon: "plus" }));
     anchorCard.append(anchorHead);
     if (activeAnchors.length === 0) {
-      anchorCard.append(el("div", "lmem-empty", "No active verbatim anchors yet. Exact vows, nicknames, injuries, and items are preserved untouched across Arc rollups."));
+      anchorCard.append(el("div", "lmem-empty", "No active verbatim anchors yet. Exact vows, nicknames, injuries, and items are preserved verbatim across Arc & Volume rollups."));
     } else {
       for (const anchor of activeAnchors) {
-        const box = el("div", "lmem-item");
-        const head = el("div", "lmem-item-head");
-        const left = el("div", "lmem-item-meta");
-        left.append(pill(anchor.kind, "accent"));
-        if (anchor.pinned) left.append(pill("Pinned", "good"));
-        if (anchor.entities.length > 0) left.append(el("span", undefined, anchor.entities.join(", ")));
+        const box = el("div", `lmem-item ${anchor.pinned ? "pinned" : ""} ${anchor.locked ? "locked" : ""}`.trim());
+        const main = el("div", "lmem-item-main");
+        const meta = el("div", "lmem-item-meta");
+        meta.append(el("span", "lmem-mini-badge accent", anchor.kind));
+        if (anchor.pinned) meta.append(el("span", "lmem-mini-badge good", "pinned"));
+        if (anchor.entities.length > 0) meta.append(el("span", undefined, anchor.entities.join(" · ")));
+        main.append(meta, el("div", "lmem-quote", `"${anchor.quote}"`));
+        if (anchor.note) main.append(el("div", "lmem-hint", anchor.note));
 
-        const right = el("div", "lmem-actions");
-        right.append(
-          btn(anchor.pinned ? "Unpin" : "Pin", () => send({ type: "toggle_item_flag", chatId: tl.chatId, itemKind: "anchor", itemId: anchor.id, field: "pinned" }), "quiet", true),
-          btn("Resolve", () => send({ type: "set_item_status", chatId: tl.chatId, itemKind: "anchor", itemId: anchor.id, status: "resolved" }), "quiet", true),
-          btn("Edit", () => openItemModal("anchor", anchor as unknown as Record<string, unknown>, anchor.id), "quiet", true),
+        const rail = el("div", "lmem-item-rail");
+        rail.append(
+          iconBtn("pin", anchor.pinned ? "Unpin anchor" : "Pin anchor", () => send({ type: "toggle_item_flag", chatId: tl.chatId, itemKind: "anchor", itemId: anchor.id, field: "pinned" }), `lmem-icon-btn-xs ${anchor.pinned ? "active" : ""}`),
+          iconBtn("check", "Mark anchor resolved", () => send({ type: "set_item_status", chatId: tl.chatId, itemKind: "anchor", itemId: anchor.id, status: "resolved" }), "lmem-icon-btn-xs good"),
+          iconBtn("edit", "Edit anchor", () => openItemModal("anchor", anchor as unknown as Record<string, unknown>, anchor.id), "lmem-icon-btn-xs"),
         );
-        head.append(left, right);
-        box.append(head, el("div", "lmem-quote", `"${anchor.quote}"`));
-        if (anchor.note) box.append(el("div", "lmem-hint", anchor.note));
+        box.append(main, rail);
         anchorCard.append(box);
       }
     }
     view.append(anchorCard);
 
-    // Chronicle Arcs & Chapters Card
+    // Chronicle Timeline (Zone A)
     const chronCard = el("div", "lmem-card");
     const chronHead = el("div", "lmem-card-head");
-    chronHead.append(el("span", "lmem-section-title", "Chronicle (Zone A — Cached Prefix)"));
-    const chronBtns = el("div", "lmem-actions");
+    const chronTitle = el("span", "lmem-section-title");
+    chronTitle.append(icon("layers", true), document.createTextNode("Chronicle (Zone A Prefix)"));
+    const chronBtns = el("div", "lmem-toolbar");
     chronBtns.append(
-      btn("Seal Chapter", () => send({ type: "seal_chapter_now", chatId: tl.chatId }), "default", true),
-      btn("Consolidate Arc", () => send({ type: "consolidate_arc_now", chatId: tl.chatId }), "default", true),
+      btn("Seal Chapter", () => send({ type: "seal_chapter_now", chatId: tl.chatId }), "default", { small: true, icon: "book" }),
+      btn("Roll Up Arc", () => send({ type: "consolidate_arc_now", chatId: tl.chatId }), "default", { small: true, icon: "layers" }),
     );
-    chronHead.append(chronBtns);
+    chronHead.append(chronTitle, chronBtns);
     chronCard.append(chronHead);
 
-    const openChapters = tl.chapters.filter((c) => !c.consolidatedIntoArcId).sort((a, b) => a.number - b.number);
-    const arcs = tl.arcs.filter((a) => !a.consolidatedIntoVolumeId).sort((a, b) => a.number - b.number);
     const volumes = [...(tl.volumes ?? [])].sort((a, b) => a.number - b.number);
+    const arcs = tl.arcs.filter((a) => !a.consolidatedIntoVolumeId).sort((a, b) => a.number - b.number);
+    const chapters = tl.chapters.filter((c) => !c.consolidatedIntoArcId).sort((a, b) => a.number - b.number);
 
-    if (volumes.length === 0 && arcs.length === 0 && openChapters.length === 0) {
-      chronCard.append(el("div", "lmem-empty", "No chapters sealed yet. Chapters auto-seal on scene boundaries once enough turns accumulate behind the verbatim tail."));
-    }
+    if (volumes.length === 0 && arcs.length === 0 && chapters.length === 0) {
+      chronCard.append(el("div", "lmem-empty", "No sealed chapters yet. Chapters seal automatically behind your verbatim tail, or click Seal Chapter anytime."));
+    } else {
+      const spine = el("div", "lmem-timeline");
 
-    for (const vol of volumes) {
-      const box = el("div", "lmem-item");
-      const head = el("div", "lmem-item-head");
-      head.append(el("div", "lmem-item-title", `Volume ${vol.number}: ${vol.title}`));
-      const meta = el("div", "lmem-item-meta");
-      meta.append(
-        pill(`${vol.arcIds.length} arcs`, "accent"),
-        pill(`${vol.rawTokens}t → ${vol.compressedTokens}t`, "good"),
-      );
-      if (vol.preservedAnchorIds.length > 0) meta.append(pill(`${vol.preservedAnchorIds.length} anchors kept`));
-      box.append(head, meta, el("div", "lmem-item-body", vol.summary));
-      chronCard.append(box);
-    }
+      const makeChronDetails = (opts: {
+        id: string;
+        tier: "volume" | "arc" | "chapter";
+        badge: string;
+        title: string;
+        summary: string;
+        rawTokens: number;
+        compressedTokens: number;
+        metaTags: string[];
+        locked: boolean;
+        onEdit?: () => void;
+        onDelete?: () => void;
+      }) => {
+        const det = el("details", `lmem-chron-entry tier-${opts.tier}`);
+        if (openChronicleIds.has(opts.id)) det.open = true;
+        det.addEventListener("toggle", () => {
+          if (det.open) openChronicleIds.add(opts.id);
+          else openChronicleIds.delete(opts.id);
+        });
 
-    for (const arc of arcs) {
-      const box = el("div", "lmem-item");
-      const head = el("div", "lmem-item-head");
-      head.append(el("div", "lmem-item-title", `Arc ${arc.number}: ${arc.title}`));
-      const acts = el("div", "lmem-actions");
-      acts.append(
-        btn("Edit", () => openArcModal(arc), "quiet", true),
-        btn("Unpack", () => send({ type: "delete_arc", chatId: tl.chatId, arcId: arc.id }), "danger", true),
-      );
-      head.append(acts);
-      const meta = el("div", "lmem-item-meta");
-      meta.append(
-        pill(`${arc.chapterIds.length} chapters`, "accent"),
-        pill(`${arc.rawTokens}t → ${arc.compressedTokens}t`, "good"),
-      );
-      if (arc.preservedAnchorIds.length > 0) meta.append(pill(`${arc.preservedAnchorIds.length} anchors kept`));
-      if (arc.locked) meta.append(pill("Locked", "warn"));
-      box.append(head, meta, el("div", "lmem-item-body", arc.summary));
-      chronCard.append(box);
-    }
+        const sum = el("summary", "lmem-chron-summary");
+        const left = el("div", "lmem-item-main");
+        const topRow = el("div", "lmem-item-meta");
+        topRow.append(
+          el("span", `lmem-mini-badge ${opts.tier === "volume" ? "warn" : opts.tier === "arc" ? "accent" : "good"}`, opts.badge),
+          el("strong", "lmem-item-title", opts.title),
+        );
+        const savedRatio = opts.rawTokens > 0 ? Math.max(0, 1 - opts.compressedTokens / opts.rawTokens) : 0;
+        const subRow = el("div", "lmem-item-meta");
+        subRow.append(
+          el("span", undefined, `${opts.rawTokens}t → ${opts.compressedTokens}t (${pct(savedRatio)} saved)`),
+          ...opts.metaTags.map((t) => el("span", "lmem-mini-badge", t)),
+        );
+        if (opts.locked) subRow.append(el("span", "lmem-mini-badge warn", "locked"));
+        left.append(topRow, subRow);
 
-    for (const chap of openChapters) {
-      const box = el("div", "lmem-item");
-      const head = el("div", "lmem-item-head");
-      head.append(el("div", "lmem-item-title", `Chapter ${chap.number}: ${chap.title}`));
-      const acts = el("div", "lmem-actions");
-      acts.append(
-        btn("Edit", () => openChapterModal(chap), "quiet", true),
-        btn("Delete", () => send({ type: "delete_chapter", chatId: tl.chatId, chapterId: chap.id }), "danger", true),
-      );
-      head.append(acts);
-      const meta = el("div", "lmem-item-meta");
-      meta.append(
-        pill(`msgs #${chap.startMessageIndex}–#${chap.endMessageIndex}`),
-        pill(`${chap.rawTokens}t → ${chap.compressedTokens}t`, "good"),
-        pill(chap.sealReason === "scene_shift" ? "Scene Break" : chap.sealReason),
-      );
-      if (chap.locked) meta.append(pill("Locked", "warn"));
-      box.append(head, meta, el("div", "lmem-item-body", chap.deltaSummary));
-      chronCard.append(box);
+        const right = el("div", "lmem-toolbar");
+        if (opts.onEdit) right.append(iconBtn("edit", "Edit entry", opts.onEdit, "lmem-icon-btn-xs"));
+        if (opts.onDelete) right.append(iconBtn("trash", opts.tier === "arc" ? "Unpack arc" : "Delete chapter", opts.onDelete, "lmem-icon-btn-xs danger"));
+        const chev = icon("chevron", true);
+        chev.classList.add("lmem-chron-chevron");
+        right.append(chev);
+        sum.append(left, right);
+
+        const body = el("div", "lmem-chron-body");
+        body.append(el("div", "lmem-chron-text", opts.summary));
+        det.append(sum, body);
+        return det;
+      };
+
+      for (const vol of volumes) {
+        spine.append(
+          makeChronDetails({
+            id: vol.id,
+            tier: "volume",
+            badge: `Vol ${vol.number}`,
+            title: vol.title,
+            summary: vol.summary,
+            rawTokens: vol.rawTokens,
+            compressedTokens: vol.compressedTokens,
+            metaTags: [`${vol.arcIds.length} arcs`, ...(vol.preservedAnchorIds.length > 0 ? [`${vol.preservedAnchorIds.length} anchors`] : [])],
+            locked: vol.locked,
+          }),
+        );
+      }
+      for (const arc of arcs) {
+        spine.append(
+          makeChronDetails({
+            id: arc.id,
+            tier: "arc",
+            badge: `Arc ${arc.number}`,
+            title: arc.title,
+            summary: arc.summary,
+            rawTokens: arc.rawTokens,
+            compressedTokens: arc.compressedTokens,
+            metaTags: [`${arc.chapterIds.length} ch`, ...(arc.preservedAnchorIds.length > 0 ? [`${arc.preservedAnchorIds.length} anchors`] : [])],
+            locked: arc.locked,
+            onEdit: () => openArcModal(arc),
+            onDelete: () => send({ type: "delete_arc", chatId: tl.chatId, arcId: arc.id }),
+          }),
+        );
+      }
+      for (const ch of chapters) {
+        spine.append(
+          makeChronDetails({
+            id: ch.id,
+            tier: "chapter",
+            badge: `Ch ${ch.number}`,
+            title: ch.title,
+            summary: ch.deltaSummary,
+            rawTokens: ch.rawTokens,
+            compressedTokens: ch.compressedTokens,
+            metaTags: [`#${ch.startMessageIndex}–#${ch.endMessageIndex}`, ch.sealReason === "scene_shift" ? "scene break" : ch.sealReason],
+            locked: ch.locked,
+            onEdit: () => openChapterModal(ch),
+            onDelete: () => send({ type: "delete_chapter", chatId: tl.chatId, chapterId: ch.id }),
+          }),
+        );
+      }
+      chronCard.append(spine);
     }
 
     view.append(chronCard);
     return view;
   }
 
+  function renderLedgerItemsInto(container: HTMLElement): void {
+    container.innerHTML = "";
+    const tl = state?.timeline;
+    if (!tl) return;
+    const r = tl.reduced;
+    const q = searchFilter.trim().toLocaleLowerCase();
+
+    if (ledgerSubTab === "facts") {
+      const items = Object.values(r.facts)
+        .filter((f) => (showResolved || f.status === "active") && (!q || f.text.toLocaleLowerCase().includes(q) || f.entities.some((e) => e.toLocaleLowerCase().includes(q))))
+        .sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.updatedAt - a.updatedAt);
+      if (items.length === 0) {
+        container.append(el("div", "lmem-empty", "No matching facts. Facts are extracted automatically with contradiction/supersede tracking, or click Add."));
+        return;
+      }
+      for (const f of items) {
+        const box = el("div", `lmem-item ${f.pinned ? "pinned" : ""} ${f.locked ? "locked" : ""}`.trim());
+        const main = el("div", "lmem-item-main");
+        const meta = el("div", "lmem-item-meta");
+        meta.append(el("span", "lmem-mini-badge accent", f.category));
+        if (f.status !== "active") meta.append(el("span", "lmem-mini-badge warn", f.status));
+        if (f.pinned) meta.append(el("span", "lmem-mini-badge good", "pinned"));
+        if (f.locked) meta.append(el("span", "lmem-mini-badge", "locked"));
+        if (f.evidence) meta.append(el("span", undefined, `msg #${f.evidence.messageIndex}`));
+        main.append(meta, el("div", "lmem-item-body", f.text));
+        if (f.entities.length > 0) main.append(el("div", "lmem-hint", f.entities.join(" · ")));
+        if (f.evidence?.excerpt) {
+          const prov = el("details", "lmem-provenance");
+          prov.append(el("summary", undefined, "Source excerpt"), el("blockquote", undefined, f.evidence.excerpt));
+          main.append(prov);
+        }
+
+        const rail = el("div", "lmem-item-rail");
+        rail.append(
+          iconBtn("pin", f.pinned ? "Unpin" : "Pin", () => send({ type: "toggle_item_flag", chatId: tl.chatId, itemKind: "fact", itemId: f.id, field: "pinned" }), `lmem-icon-btn-xs ${f.pinned ? "active" : ""}`),
+          iconBtn("edit", "Edit fact", () => openItemModal("fact", f as unknown as Record<string, unknown>, f.id), "lmem-icon-btn-xs"),
+          iconBtn("trash", "Delete fact", () => send({ type: "delete_item", chatId: tl.chatId, itemKind: "fact", itemId: f.id }), "lmem-icon-btn-xs danger"),
+        );
+        box.append(main, rail);
+        container.append(box);
+      }
+    } else if (ledgerSubTab === "threads") {
+      const items = Object.values(r.threads)
+        .filter((t) => (showResolved || t.status === "open") && (!q || t.title.toLocaleLowerCase().includes(q) || t.summary.toLocaleLowerCase().includes(q)))
+        .sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.updatedAt - a.updatedAt);
+      if (items.length === 0) {
+        container.append(el("div", "lmem-empty", "No matching threads. Open story hooks & promises stay protected across hundreds of turns."));
+        return;
+      }
+      for (const t of items) {
+        const box = el("div", `lmem-item ${t.pinned ? "pinned" : ""} ${t.locked ? "locked" : ""}`.trim());
+        const main = el("div", "lmem-item-main");
+        const meta = el("div", "lmem-item-meta");
+        meta.append(el("span", `lmem-mini-badge ${t.urgency === "high" ? "danger" : t.urgency === "medium" ? "warn" : ""}`, t.urgency));
+        if (t.status !== "open") meta.append(el("span", "lmem-mini-badge good", t.status));
+        if (t.pinned) meta.append(el("span", "lmem-mini-badge good", "pinned"));
+        if (t.entities.length > 0) meta.append(el("span", undefined, t.entities.join(" · ")));
+        main.append(meta, el("div", "lmem-item-title", t.title), el("div", "lmem-item-body", t.summary));
+
+        const rail = el("div", "lmem-item-rail");
+        rail.append(
+          iconBtn("pin", t.pinned ? "Unpin" : "Pin", () => send({ type: "toggle_item_flag", chatId: tl.chatId, itemKind: "thread", itemId: t.id, field: "pinned" }), `lmem-icon-btn-xs ${t.pinned ? "active" : ""}`),
+          iconBtn("check", t.status === "open" ? "Resolve thread" : "Reopen thread", () => send({ type: "set_item_status", chatId: tl.chatId, itemKind: "thread", itemId: t.id, status: t.status === "open" ? "resolved" : "open" }), "lmem-icon-btn-xs good"),
+          iconBtn("edit", "Edit thread", () => openItemModal("thread", t as unknown as Record<string, unknown>, t.id), "lmem-icon-btn-xs"),
+        );
+        box.append(main, rail);
+        container.append(box);
+      }
+    } else if (ledgerSubTab === "secrets") {
+      const items = Object.values(r.secrets)
+        .filter((s) => (showResolved || s.status === "active") && (!q || s.summary.toLocaleLowerCase().includes(q)))
+        .sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.updatedAt - a.updatedAt);
+      if (items.length === 0) {
+        container.append(el("div", "lmem-empty", "No matching secrets. Secrets enforce strict epistemic boundaries so absent knowers never leak information."));
+        return;
+      }
+      for (const s of items) {
+        const box = el("div", `lmem-item ${s.pinned ? "pinned" : ""} ${s.locked ? "locked" : ""}`.trim());
+        const main = el("div", "lmem-item-main");
+        const meta = el("div", "lmem-item-meta");
+        meta.append(el("span", `lmem-mini-badge ${s.status === "active" ? "accent" : "good"}`, s.status === "active" ? "epistemic guard" : s.status));
+        if (s.pinned) meta.append(el("span", "lmem-mini-badge warn", "force inject"));
+        main.append(meta, el("div", "lmem-item-body", s.summary));
+
+        const ep = el("div", "lmem-epistemic-box");
+        const r1 = el("div", "lmem-epistemic-row");
+        r1.append(el("span", "lmem-epistemic-dot known"), el("span", "lmem-epistemic-label", "Known by"), document.createTextNode(s.knownBy.join(", ") || "—"));
+        const r2 = el("div", "lmem-epistemic-row");
+        r2.append(el("span", "lmem-epistemic-dot hidden"), el("span", "lmem-epistemic-label", "Hidden from"), document.createTextNode(s.concealedFrom.join(", ") || "—"));
+        ep.append(r1, r2);
+        if (s.falseBeliefs.length > 0) {
+          const r3 = el("div", "lmem-epistemic-row");
+          r3.append(
+            el("span", "lmem-epistemic-dot false"),
+            el("span", "lmem-epistemic-label", "False beliefs"),
+            document.createTextNode(s.falseBeliefs.map((fb) => `${fb.actor} thinks "${fb.belief}"`).join("; ")),
+          );
+          ep.append(r3);
+        }
+        main.append(ep);
+
+        const rail = el("div", "lmem-item-rail");
+        rail.append(
+          iconBtn("pin", s.pinned ? "Unpin" : "Force-pin into prompt", () => send({ type: "toggle_item_flag", chatId: tl.chatId, itemKind: "secret", itemId: s.id, field: "pinned" }), `lmem-icon-btn-xs ${s.pinned ? "active" : ""}`),
+          iconBtn("check", s.status === "active" ? "Mark revealed" : "Re-hide secret", () => send({ type: "set_item_status", chatId: tl.chatId, itemKind: "secret", itemId: s.id, status: s.status === "active" ? "revealed" : "active" }), "lmem-icon-btn-xs good"),
+          iconBtn("edit", "Edit secret", () => openItemModal("secret", s as unknown as Record<string, unknown>, s.id), "lmem-icon-btn-xs"),
+          iconBtn("trash", "Delete secret", () => send({ type: "delete_item", chatId: tl.chatId, itemKind: "secret", itemId: s.id }), "lmem-icon-btn-xs danger"),
+        );
+        box.append(main, rail);
+        container.append(box);
+      }
+    } else {
+      const items = Object.values(r.relations)
+        .filter((rel) => (showResolved || rel.status === "active") && (!q || `${rel.from} ${rel.to} ${rel.stance} ${rel.summary}`.toLocaleLowerCase().includes(q)))
+        .sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.updatedAt - a.updatedAt);
+      if (items.length === 0) {
+        container.append(el("div", "lmem-empty", "No matching relations."));
+        return;
+      }
+      for (const rel of items) {
+        const box = el("div", `lmem-item ${rel.pinned ? "pinned" : ""} ${rel.locked ? "locked" : ""}`.trim());
+        const main = el("div", "lmem-item-main");
+        const meta = el("div", "lmem-item-meta");
+        meta.append(el("strong", "lmem-item-title", `${rel.from} → ${rel.to}`), el("span", "lmem-mini-badge accent", rel.stance));
+        main.append(meta, el("div", "lmem-item-body", rel.summary));
+
+        const rail = el("div", "lmem-item-rail");
+        rail.append(
+          iconBtn("pin", rel.pinned ? "Unpin" : "Pin", () => send({ type: "toggle_item_flag", chatId: tl.chatId, itemKind: "relation", itemId: rel.id, field: "pinned" }), `lmem-icon-btn-xs ${rel.pinned ? "active" : ""}`),
+          iconBtn("edit", "Edit relation", () => openItemModal("relation", rel as unknown as Record<string, unknown>, rel.id), "lmem-icon-btn-xs"),
+          iconBtn("trash", "Delete relation", () => send({ type: "delete_item", chatId: tl.chatId, itemKind: "relation", itemId: rel.id }), "lmem-icon-btn-xs danger"),
+        );
+        box.append(main, rail);
+        container.append(box);
+      }
+    }
+  }
+
   function renderLedgerView(): HTMLElement {
-    const view = el("div", "lmem-form");
+    const view = el("div", "lmem-view");
     const tl = state?.timeline;
     if (!tl) return view;
     const r = tl.reduced;
@@ -780,146 +1274,45 @@ export function setup(ctx: SpindleFrontendContext): () => void {
     view.append(sub);
 
     const bar = el("div", "lmem-toolbar");
+    const searchWrap = el("div", "lmem-search-wrap");
+    searchWrap.append(icon("search", true));
     const search = el("input", "lmem-input");
-    search.style.flex = "1";
-    search.placeholder = `Filter ${ledgerSubTab}…`;
+    search.placeholder = `Search ${ledgerSubTab}…`;
     search.value = searchFilter;
     search.addEventListener("input", () => {
       searchFilter = search.value;
-      render();
+      if (ledgerListHost) renderLedgerItemsInto(ledgerListHost);
     });
+    searchWrap.append(search);
+
     const addKind: ManualItemKind =
       ledgerSubTab === "facts" ? "fact" : ledgerSubTab === "threads" ? "thread" : ledgerSubTab === "secrets" ? "secret" : "relation";
     bar.append(
-      search,
-      btn(showResolved ? "Hide Closed" : "Show Closed", () => {
+      searchWrap,
+      btn(showResolved ? "Closed: On" : "Closed", () => {
         showResolved = !showResolved;
         render();
-      }, "quiet", true),
-      btn(`+ Add`, () => openItemModal(addKind), "primary", true),
+      }, showResolved ? "default" : "quiet", { small: true }),
+      btn("Add", () => openItemModal(addKind), "primary", { small: true, icon: "plus" }),
     );
     view.append(bar);
 
-    const q = searchFilter.trim().toLocaleLowerCase();
-
-    if (ledgerSubTab === "facts") {
-      const items = Object.values(r.facts)
-        .filter((f) => (showResolved || f.status === "active") && (!q || f.text.toLocaleLowerCase().includes(q) || f.entities.some((e) => e.toLocaleLowerCase().includes(q))))
-        .sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.updatedAt - a.updatedAt);
-      if (items.length === 0) view.append(el("div", "lmem-empty", "No matching facts."));
-      for (const f of items) {
-        const box = el("div", "lmem-item");
-        const head = el("div", "lmem-item-head");
-        const meta = el("div", "lmem-item-meta");
-        meta.append(pill(f.category, "accent"));
-        if (f.status !== "active") meta.append(pill(f.status, "warn"));
-        if (f.pinned) meta.append(pill("Pinned", "good"));
-        if (f.locked) meta.append(pill("Locked"));
-        if (f.evidence) meta.append(el("span", undefined, `msg #${f.evidence.messageIndex}`));
-
-        const acts = el("div", "lmem-actions");
-        acts.append(
-          btn(f.pinned ? "Unpin" : "Pin", () => send({ type: "toggle_item_flag", chatId: tl.chatId, itemKind: "fact", itemId: f.id, field: "pinned" }), "quiet", true),
-          btn("Edit", () => openItemModal("fact", f as unknown as Record<string, unknown>, f.id), "quiet", true),
-          btn("Delete", () => send({ type: "delete_item", chatId: tl.chatId, itemKind: "fact", itemId: f.id }), "danger", true),
-        );
-        head.append(meta, acts);
-        box.append(head, el("div", "lmem-item-body", f.text));
-        if (f.entities.length > 0) box.append(el("div", "lmem-hint", `Entities: ${f.entities.join(", ")}`));
-        view.append(box);
-      }
-    } else if (ledgerSubTab === "threads") {
-      const items = Object.values(r.threads)
-        .filter((t) => (showResolved || t.status === "open") && (!q || t.title.toLocaleLowerCase().includes(q) || t.summary.toLocaleLowerCase().includes(q)))
-        .sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.updatedAt - a.updatedAt);
-      if (items.length === 0) view.append(el("div", "lmem-empty", "No matching threads."));
-      for (const t of items) {
-        const box = el("div", "lmem-item");
-        const head = el("div", "lmem-item-head");
-        head.append(el("div", "lmem-item-title", t.title));
-        const acts = el("div", "lmem-actions");
-        acts.append(
-          btn(t.pinned ? "Unpin" : "Pin", () => send({ type: "toggle_item_flag", chatId: tl.chatId, itemKind: "thread", itemId: t.id, field: "pinned" }), "quiet", true),
-          btn(t.status === "open" ? "Resolve" : "Reopen", () => send({ type: "set_item_status", chatId: tl.chatId, itemKind: "thread", itemId: t.id, status: t.status === "open" ? "resolved" : "open" }), "quiet", true),
-          btn("Edit", () => openItemModal("thread", t as unknown as Record<string, unknown>, t.id), "quiet", true),
-        );
-        head.append(acts);
-        const meta = el("div", "lmem-item-meta");
-        meta.append(pill(t.urgency, t.urgency === "high" ? "danger" : t.urgency === "medium" ? "warn" : "default"));
-        if (t.status !== "open") meta.append(pill(t.status, "good"));
-        if (t.entities.length > 0) meta.append(el("span", undefined, t.entities.join(", ")));
-        box.append(head, meta, el("div", "lmem-item-body", t.summary));
-        view.append(box);
-      }
-    } else if (ledgerSubTab === "secrets") {
-      const items = Object.values(r.secrets)
-        .filter((s) => (showResolved || s.status === "active") && (!q || s.summary.toLocaleLowerCase().includes(q)))
-        .sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.updatedAt - a.updatedAt);
-      if (items.length === 0) view.append(el("div", "lmem-empty", "No matching secrets. Secrets track who knows, who is unaware, and any false beliefs to prevent omniscient leakage."));
-      for (const s of items) {
-        const box = el("div", "lmem-item");
-        const head = el("div", "lmem-item-head");
-        const meta = el("div", "lmem-item-meta");
-        meta.append(pill(s.status === "active" ? "Epistemic Guard" : s.status, s.status === "active" ? "accent" : "good"));
-        if (s.pinned) meta.append(pill("Pinned", "warn"));
-        const acts = el("div", "lmem-actions");
-        acts.append(
-          btn(s.status === "active" ? "Mark Revealed" : "Re-hide", () => send({ type: "set_item_status", chatId: tl.chatId, itemKind: "secret", itemId: s.id, status: s.status === "active" ? "revealed" : "active" }), "quiet", true),
-          btn("Edit", () => openItemModal("secret", s as unknown as Record<string, unknown>, s.id), "quiet", true),
-          btn("Delete", () => send({ type: "delete_item", chatId: tl.chatId, itemKind: "secret", itemId: s.id }), "danger", true),
-        );
-        head.append(meta, acts);
-        box.append(head, el("div", "lmem-item-body", s.summary));
-
-        const ep = el("div", "lmem-epistemic-box");
-        const r1 = el("div", "lmem-epistemic-row");
-        r1.append(el("strong", undefined, "Known by:"), document.createTextNode(s.knownBy.join(", ") || "—"));
-        const r2 = el("div", "lmem-epistemic-row");
-        r2.append(el("strong", undefined, "Hidden from:"), document.createTextNode(s.concealedFrom.join(", ") || "—"));
-        ep.append(r1, r2);
-        if (s.falseBeliefs.length > 0) {
-          const r3 = el("div", "lmem-epistemic-row");
-          r3.append(
-            el("strong", undefined, "False beliefs:"),
-            document.createTextNode(s.falseBeliefs.map((fb) => `${fb.actor} thinks "${fb.belief}"`).join("; ")),
-          );
-          ep.append(r3);
-        }
-        box.append(ep);
-        view.append(box);
-      }
-    } else {
-      const items = Object.values(r.relations)
-        .filter((rel) => (showResolved || rel.status === "active") && (!q || `${rel.from} ${rel.to} ${rel.stance} ${rel.summary}`.toLocaleLowerCase().includes(q)))
-        .sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.updatedAt - a.updatedAt);
-      if (items.length === 0) view.append(el("div", "lmem-empty", "No matching relations."));
-      for (const rel of items) {
-        const box = el("div", "lmem-item");
-        const head = el("div", "lmem-item-head");
-        head.append(el("div", "lmem-item-title", `${rel.from} → ${rel.to}`));
-        const acts = el("div", "lmem-actions");
-        acts.append(
-          btn(rel.pinned ? "Unpin" : "Pin", () => send({ type: "toggle_item_flag", chatId: tl.chatId, itemKind: "relation", itemId: rel.id, field: "pinned" }), "quiet", true),
-          btn("Edit", () => openItemModal("relation", rel as unknown as Record<string, unknown>, rel.id), "quiet", true),
-          btn("Delete", () => send({ type: "delete_item", chatId: tl.chatId, itemKind: "relation", itemId: rel.id }), "danger", true),
-        );
-        head.append(acts);
-        box.append(head, pill(rel.stance, "accent"), el("div", "lmem-item-body", rel.summary));
-        view.append(box);
-      }
-    }
-
+    ledgerListHost = el("div", "lmem-form");
+    renderLedgerItemsInto(ledgerListHost);
+    view.append(ledgerListHost);
     return view;
   }
 
   function renderPreviewView(): HTMLElement {
-    const view = el("div", "lmem-form");
+    const view = el("div", "lmem-view");
     const tl = state?.timeline;
     if (!tl) return view;
 
     const headRow = el("div", "lmem-card-head");
+    const headTitle = el("span", "lmem-section-title");
+    headTitle.append(icon("preview", true), document.createTextNode("Two-Zone Prompt & Cache Inspector"));
     headRow.append(
-      el("span", "lmem-section-title", "Two-Zone Prompt & Cache Inspector"),
+      headTitle,
       btn(
         "Compute Live Preview",
         async () => {
@@ -936,58 +1329,156 @@ export function setup(ctx: SpindleFrontendContext): () => void {
           }
         },
         "primary",
-        true,
+        { small: true, icon: "zap" },
       ),
     );
     view.append(headRow);
 
     const p = previewData ?? state?.lastPreview ?? null;
     if (!p) {
-      view.append(el("div", "lmem-empty", "Click 'Compute Live Preview' to inspect exact Zone A (Prefix-Cached) and Zone B (Late-Tail Dynamic) injection."));
+      view.append(el("div", "lmem-empty", "Click 'Compute Live Preview' to inspect exact Zone A (Prefix-Cached) and Zone B (Late-Tail Dynamic) injection, token budgets, and epistemic filtering."));
       return view;
     }
 
-    const summaryCard = el("div", "lmem-card");
+    // Visual Two-Zone Bar Card
+    const summaryCard = el("div", "lmem-card lmem-card-accent");
+    const prefixRatio = Math.max(0, Math.min(1, p.estimatedCacheRatio));
+    const totalEstTokens = Math.max(1, p.compiledChronicleTokens + p.dynamicTokens + Math.round(p.rawHistoryTokens * (1 - p.compressionRatio)));
+    const dynamicRatio = Math.min(1 - prefixRatio, p.dynamicTokens / totalEstTokens);
+    const tailRatio = Math.max(0, 1 - prefixRatio - dynamicRatio);
+
+    const bar = el("div", "lmem-zone-bar");
+    const segA = el("div", "lmem-zone-seg prefix");
+    segA.style.width = pct(prefixRatio);
+    const segB = el("div", "lmem-zone-seg dynamic");
+    segB.style.width = pct(dynamicRatio);
+    const segC = el("div", "lmem-zone-seg tail");
+    segC.style.width = pct(tailRatio);
+    bar.append(segA, segB, segC);
+
+    const legend = el("div", "lmem-zone-legend");
+    const addLeg = (color: string, label: string) => {
+      const item = el("span", "lmem-legend-item");
+      const sw = el("span", "lmem-legend-swatch");
+      sw.style.background = color;
+      item.append(sw, document.createTextNode(label));
+      legend.append(item);
+    };
+    addLeg("var(--lmem-success)", `Zone A Cached Prefix (${pct(prefixRatio)})`);
+    addLeg("var(--lmem-accent)", `Zone B Dynamic (${p.dynamicTokens}t)`);
+    addLeg("var(--lmem-dim)", `Trailing Verbatim`);
+
     const meta = el("div", "lmem-item-meta");
     meta.append(
-      pill(`Prefix Cacheable: ${pct(p.estimatedCacheRatio)}`, "good"),
       pill(`Compression: ${pct(p.compressionRatio)}`, "accent"),
       pill(`Placement: ${p.dynamicPlacement}`),
-      pill(`Dynamic: ${p.dynamicTokens}t`),
       pill(`Omitted Secrets: ${p.recallDebug.omittedSecretCount}`, p.recallDebug.omittedSecretCount > 0 ? "good" : "default"),
     );
-    summaryCard.append(meta);
     summaryCard.append(
+      bar,
+      legend,
+      meta,
       el("div", "lmem-hint", `Present Cast: ${p.recallDebug.presentCast.join(", ") || "(none detected)"} · Prefix Hash: ${p.prefixHash}`),
     );
     view.append(summaryCard);
 
+    // Zone A Preview
     const zoneA = el("div", "lmem-card");
-    zoneA.append(el("span", "lmem-section-title", `Zone A — Splice-in-Place Prefix (${p.splicedVolumes.length} Volumes, ${p.splicedArcs.length} Arcs, ${p.splicedChapters.length} Chapters)`));
-    if (p.splicedVolumes.length === 0 && p.splicedArcs.length === 0 && p.splicedChapters.length === 0) {
-      zoneA.append(el("div", "lmem-hint", "No sealed chapters, arcs, or volumes spliced yet; all chat messages pass verbatim."));
-    } else {
-      const text = [
-        ...p.splicedVolumes.map((v) => `[Volume ${v.number}: ${v.title}] (${v.tokens}t)\n${v.summary}`),
-        ...p.splicedArcs.map((a) => `[Arc ${a.number}: ${a.title}] (${a.tokens}t)\n${a.summary}`),
-        ...p.splicedChapters.map((c) => `[Chapter ${c.number}: ${c.title}] (${c.tokens}t)\n${c.summary}`),
-      ].join("\n\n");
-      zoneA.append(el("pre", "lmem-code", text));
+    const zoneAText = [
+      ...p.splicedVolumes.map((v) => `[Volume ${v.number}: ${v.title}] (${v.tokens}t)\n${v.summary}`),
+      ...p.splicedArcs.map((a) => `[Arc ${a.number}: ${a.title}] (${a.tokens}t)\n${a.summary}`),
+      ...p.splicedChapters.map((c) => `[Chapter ${c.number}: ${c.title}] (${c.tokens}t)\n${c.summary}`),
+    ].join("\n\n");
+    const zoneAHead = el("div", "lmem-card-head");
+    zoneAHead.append(el("span", "lmem-section-title", `Zone A — Splice-in-Place Prefix (${p.splicedVolumes.length}V · ${p.splicedArcs.length}A · ${p.splicedChapters.length}C)`));
+    if (zoneAText) {
+      zoneAHead.append(
+        iconBtn("copy", "Copy Zone A text", async () => {
+          if (await copyToClipboard(zoneAText)) showNotice("success", "Copied Zone A chronicle.");
+        }, "lmem-icon-btn-xs"),
+      );
     }
+    zoneA.append(zoneAHead);
+    zoneA.append(
+      zoneAText
+        ? el("pre", "lmem-code", zoneAText)
+        : el("div", "lmem-hint", "No sealed chapters, arcs, or volumes spliced yet; all chat turns pass verbatim."),
+    );
     view.append(zoneA);
 
+    // Zone B Preview
     const zoneB = el("div", "lmem-card");
-    zoneB.append(el("span", "lmem-section-title", `Zone B — Dynamic Late-Tail Recall (${p.dynamicTokens}t)`));
-    zoneB.append(el("pre", "lmem-code", p.dynamicBlock ?? "(Empty — no active facts, anchors, threads, relations, or eligible secrets yet.)"));
+    const zoneBHead = el("div", "lmem-card-head");
+    zoneBHead.append(el("span", "lmem-section-title", `Zone B — Dynamic Late-Tail Recall (${p.dynamicTokens}t)`));
+    if (p.dynamicBlock) {
+      zoneBHead.append(
+        iconBtn("copy", "Copy Zone B text", async () => {
+          if (await copyToClipboard(p.dynamicBlock!)) showNotice("success", "Copied Zone B recall block.");
+        }, "lmem-icon-btn-xs"),
+      );
+    }
+    zoneB.append(
+      zoneBHead,
+      el("pre", "lmem-code", p.dynamicBlock ?? "(Empty — no active facts, anchors, threads, relations, or eligible secrets yet.)"),
+    );
+
+    // Expandable Recall Scoring Debug
+    const dbg = p.recallDebug;
+    const dbgDet = el("details", "lmem-provenance");
+    dbgDet.append(
+      el(
+        "summary",
+        undefined,
+        `Recall scoring breakdown (${dbg.includedAnchors.length} anchors · ${dbg.includedSecrets.length} secrets · ${dbg.includedThreads.length} threads · ${dbg.includedRelations.length} rels · ${dbg.includedFacts.length} facts)`,
+      ),
+    );
+    const dbgLines = [
+      ...dbg.includedAnchors.map((a) => `[anchor score=${a.score}] "${a.quote}"`),
+      ...dbg.includedSecrets.map((s) => `[secret score=${s.score}] ${s.summary} (known: ${s.knownBy.join(", ")})`),
+      ...dbg.includedThreads.map((t) => `[thread score=${t.score}] ${t.title}`),
+      ...dbg.includedRelations.map((r) => `[relation score=${r.score}] ${r.label}`),
+      ...dbg.includedFacts.map((f) => `[fact score=${f.score}] ${f.text}`),
+    ];
+    dbgDet.append(el("blockquote", undefined, dbgLines.length > 0 ? dbgLines.join("\n") : "No entries scored."));
+    zoneB.append(dbgDet);
     view.append(zoneB);
 
     return view;
   }
 
   function renderDiagnosticsView(): HTMLElement {
-    const view = el("div", "lmem-form");
+    const view = el("div", "lmem-view");
     const tl = state?.timeline;
     if (!tl) return view;
+
+    // Auto-Update Policy Card
+    const policyCard = el("div", "lmem-card");
+    const pHead = el("div", "lmem-card-head");
+    pHead.append(el("span", "lmem-section-title", "Auto-Update Cadence"), pill(tl.updateMode, "accent"));
+    policyCard.append(pHead);
+
+    const modeGrid = el("div", "lmem-mode-grid");
+    for (const mode of ["immediate", "lagged", "windowed", "manual"] as LedgerUpdateMode[]) {
+      const b = el("button", tl.updateMode === mode ? "lmem-mode-btn active" : "lmem-mode-btn", mode);
+      b.type = "button";
+      b.addEventListener("click", () =>
+        send({ type: "set_update_policy", chatId: tl.chatId, mode, lagTurns: mode === "lagged" ? Math.max(1, tl.updateLagTurns || 2) : 0 }),
+      );
+      modeGrid.append(b);
+    }
+    policyCard.append(modeGrid);
+
+    const s = state?.settings;
+    const modeDesc =
+      tl.updateMode === "windowed" && s
+        ? `Zero sidecar calls until ${s.verbatimTailMessages + s.maxChapterMessages} uncovered messages accumulate → extracts & seals oldest ${s.minChapterMessages === s.maxChapterMessages ? s.maxChapterMessages : `${s.minChapterMessages}–${s.maxChapterMessages}`}, keeping newest ${s.verbatimTailMessages} verbatim.`
+        : tl.updateMode === "lagged"
+          ? `Leaves ${Math.max(1, tl.updateLagTurns || 2)} turn(s) behind the latest reply so you can swipe before extraction runs.`
+          : tl.updateMode === "manual"
+            ? "Automatic sidecar extraction is off. Click the Sync button in the header whenever you want to update."
+            : "Reconciles and extracts new events asynchronously after every completed reply.";
+    policyCard.append(el("div", "lmem-hint", modeDesc));
+    view.append(policyCard);
 
     // Portability & Maintenance
     const toolsCard = el("div", "lmem-card");
@@ -1006,7 +1497,7 @@ export function setup(ctx: SpindleFrontendContext): () => void {
         } catch (err) {
           showNotice("error", err instanceof Error ? err.message : String(err));
         }
-      }),
+      }, "default", { small: true, icon: "download" }),
       btn("Import JSON", () => {
         const picker = el("input");
         picker.type = "file";
@@ -1023,87 +1514,91 @@ export function setup(ctx: SpindleFrontendContext): () => void {
           }
         });
         picker.click();
-      }),
-      btn("Export to World Book", async () => {
+      }, "default", { small: true, icon: "upload" }),
+      btn("Export World Book", async () => {
         try {
           await request({ type: "export_worldbook", requestId: createReqId(), chatId: tl.chatId });
         } catch (err) {
           showNotice("error", err instanceof Error ? err.message : String(err));
         }
-      }),
-      btn("Rebuild Unlocked", () => send({ type: "rebuild", chatId: tl.chatId }), "danger"),
-      btn("Deactivate", () => send({ type: "deactivate", chatId: tl.chatId }), "quiet"),
+      }, "default", { small: true, icon: "book" }),
+      btn("Rebuild Unlocked", () => send({ type: "rebuild", chatId: tl.chatId }), "danger", { small: true }),
+      btn("Deactivate", () => send({ type: "deactivate", chatId: tl.chatId }), "quiet", { small: true }),
     );
     toolsCard.append(bar);
-
-    // Update Policy
-    const policyRow = el("div", "lmem-toolbar");
-    policyRow.append(el("span", "lmem-label", "Auto-Update Mode:"));
-    for (const mode of ["immediate", "lagged", "windowed", "manual"] as LedgerUpdateMode[]) {
-      policyRow.append(
-        btn(
-          mode,
-          () => send({ type: "set_update_policy", chatId: tl.chatId, mode, lagTurns: mode === "lagged" ? Math.max(1, tl.updateLagTurns || 2) : 0 }),
-          tl.updateMode === mode ? "primary" : "quiet",
-          true,
-        ),
-      );
-    }
-    toolsCard.append(policyRow);
-    if (tl.updateMode === "windowed") {
-      const s = state?.settings;
-      if (s) {
-        const triggerAt = s.verbatimTailMessages + s.maxChapterMessages;
-        toolsCard.append(
-          el(
-            "div",
-            "lmem-hint",
-            `Windowed mode: waits until ${triggerAt} uncovered messages accumulate, then extracts & seals the oldest ${s.minChapterMessages === s.maxChapterMessages ? s.maxChapterMessages : `${s.minChapterMessages}–${s.maxChapterMessages}`} (keeping the newest ${s.verbatimTailMessages} untouched).`,
-          ),
-        );
-      }
-    }
     view.append(toolsCard);
 
-    // KV Cache Turn Telemetry
+    // Permissions & Capabilities Grid
+    const capCard = el("div", "lmem-card");
+    capCard.append(el("span", "lmem-section-title", "Host Permissions"));
+    const capGrid = el("div", "lmem-cap-grid");
+    const pState = state?.permissions;
+    const capList: Array<[string, boolean]> = [
+      ["interceptor", Boolean(pState?.interceptor)],
+      ["generation", Boolean(pState?.generation)],
+      ["chat_mutation", Boolean(pState?.chatMutation)],
+      ["chats", Boolean(pState?.chats)],
+      ["embeddings", Boolean(pState?.embeddings)],
+      ["world_books", Boolean(pState?.worldBooks)],
+    ];
+    for (const [name, granted] of capList) {
+      const row = el("div", granted ? "lmem-cap granted" : "lmem-cap");
+      row.append(el("span", "lmem-cap-dot"), el("span", undefined, name), el("strong", undefined, granted ? "ok" : "off"));
+      capGrid.append(row);
+    }
+    capCard.append(capGrid);
+    view.append(capCard);
+
+    // KV Cache Turn Log
     const cacheCard = el("div", "lmem-card");
     cacheCard.append(el("span", "lmem-section-title", `KV Cache Telemetry (${tl.cache.totalTurns} turns)`));
     if (tl.cache.recentTurns.length === 0) {
-      cacheCard.append(el("div", "lmem-empty", "Generate messages in this chat to measure live KV prefix cache stability."));
+      cacheCard.append(el("div", "lmem-empty", "Generate replies in this chat to track live KV prefix cache stability."));
     } else {
       for (const turn of [...tl.cache.recentTurns].reverse().slice(0, 8)) {
         const row = el("div", "lmem-item");
+        const main = el("div", "lmem-item-main");
         const meta = el("div", "lmem-item-meta");
         meta.append(
-          pill(turn.reason, turn.reason === "cache_hit" ? "good" : turn.reason === "chapter_sealed" || turn.reason === "arc_consolidated" ? "accent" : "warn"),
-          el("span", undefined, `Cached prefix: ${pct(turn.cachedPrefixRatio)}`),
-          el("span", undefined, `Compression: ${pct(turn.compressionRatio)}`),
-          el("span", undefined, `${turn.splicedArcCount}A/${turn.splicedChapterCount}C`),
+          pill(
+            turn.reason,
+            turn.reason === "cache_hit" ? "good" : turn.reason.includes("consolidated") || turn.reason === "chapter_sealed" ? "accent" : "warn",
+          ),
+          el("span", undefined, `Cached: ${pct(turn.cachedPrefixRatio)}`),
+          el("span", undefined, `Saved: ${pct(turn.compressionRatio)}`),
+          el("span", undefined, `${turn.splicedVolumeCount ?? 0}V/${turn.splicedArcCount}A/${turn.splicedChapterCount}C`),
         );
-        row.append(meta);
+        const meter = el("div", "lmem-meter");
+        const fill = el("div", `lmem-meter-fill ${turn.reason === "cache_hit" ? "good" : ""}`.trim());
+        fill.style.width = pct(turn.cachedPrefixRatio);
+        meter.append(fill);
+        main.append(meta, meter);
+        row.append(main);
         cacheCard.append(row);
       }
     }
     view.append(cacheCard);
 
-    // Sidecar Run Log
+    // Sidecar Runs
     const runsCard = el("div", "lmem-card");
     runsCard.append(el("span", "lmem-section-title", "Recent Sidecar Runs"));
     const runs = state?.recentRuns ?? [];
     if (runs.length === 0) {
-      runsCard.append(el("div", "lmem-empty", "No sidecar LLM calls recorded yet."));
+      runsCard.append(el("div", "lmem-empty", "No sidecar calls recorded in this session yet."));
     } else {
       for (const run of runs.slice(0, 10)) {
         const item = el("div", "lmem-item");
+        const main = el("div", "lmem-item-main");
         const meta = el("div", "lmem-item-meta");
         meta.append(
           pill(run.operation, run.ok ? "good" : "danger"),
           el("span", undefined, `${run.durationMs}ms`),
-          el("span", undefined, run.structuredSource),
+          el("span", "lmem-mini-badge", run.structuredSource),
         );
         if (run.model) meta.append(el("span", undefined, run.model));
         if (run.inputTokens !== null) meta.append(el("span", undefined, `${run.inputTokens} in`));
-        item.append(meta, el("div", "lmem-item-body", run.error ?? run.summary));
+        main.append(meta, el("div", "lmem-item-body", run.error ?? run.summary));
+        item.append(main);
         runsCard.append(item);
       }
     }
@@ -1112,139 +1607,197 @@ export function setup(ctx: SpindleFrontendContext): () => void {
   }
 
   function renderSettingsView(): HTMLElement {
-    const view = el("div", "lmem-form");
+    const view = el("div", "lmem-view");
     if (!state || !settingsDraft) return view;
     const draft = settingsDraft;
 
-    const markDirty = () => {
-      settingsDirty = true;
-    };
+    // Top Save Status Bar
+    const topBar = el("div", "lmem-card-head");
+    const saveBadge = el("span", "lmem-pill lmem-pill-good", "All changes saved");
+    saveStatusNode = saveBadge;
+    updateSavePill();
+    topBar.append(
+      saveBadge,
+      btn("Save Now", () => void persistDraftSettings(true), "primary", { small: true, icon: "check" }),
+    );
+    view.append(topBar);
 
+    // Card 1: Sidecar Model & Connection (with native mountSelect & mountModelCombobox!)
     const card1 = el("div", "lmem-card");
-    card1.append(el("span", "lmem-section-title", "Sidecar Model & Connection"));
+    card1.append(el("span", "lmem-section-title", "Sidecar Connection & Model"));
 
-    const connSel = el("select", "lmem-select");
-    const inheritOpt = el("option", undefined, "Use Active / Chat Connection");
-    inheritOpt.value = "";
-    connSel.append(inheritOpt);
-    for (const c of state.connections) {
-      const opt = el("option", undefined, `${c.name} (${c.provider} · ${c.model})`);
-      opt.value = c.id;
-      if (draft.controllerConnectionId === c.id) opt.selected = true;
-      connSel.append(opt);
-    }
-    connSel.addEventListener("change", () => {
-      draft.controllerConnectionId = connSel.value || null;
-      markDirty();
-    });
-
-    const modelIn = el("input", "lmem-input");
-    modelIn.placeholder = "Leave blank to use connection default";
-    modelIn.value = draft.controllerModel;
-    modelIn.addEventListener("input", () => {
-      draft.controllerModel = modelIn.value;
-      markDirty();
-    });
-
-    const tempIn = el("input", "lmem-input");
-    tempIn.type = "number";
-    tempIn.step = "0.05";
-    tempIn.min = "0";
-    tempIn.max = "1.5";
-    tempIn.value = String(draft.controllerTemperature);
-    tempIn.addEventListener("input", () => {
-      draft.controllerTemperature = Number(tempIn.value);
-      markDirty();
-    });
-
-    const timeoutIn = el("input", "lmem-input");
-    timeoutIn.type = "number";
-    timeoutIn.min = "15";
-    timeoutIn.max = "300";
-    timeoutIn.value = String(draft.controllerTimeoutSeconds);
-    timeoutIn.addEventListener("input", () => {
-      draft.controllerTimeoutSeconds = Number(timeoutIn.value);
-      markDirty();
-    });
-
-    const fConn = el("div", "lmem-field");
-    fConn.append(el("label", "lmem-label", "Connection Profile"), connSel);
-    const fModel = el("div", "lmem-field");
-    fModel.append(el("label", "lmem-label", "Model Override"), modelIn);
-    const row1 = el("div", "lmem-field-row");
-    const fTemp = el("div", "lmem-field");
-    fTemp.append(el("label", "lmem-label", "Temperature"), tempIn);
-    const fTo = el("div", "lmem-field");
-    fTo.append(el("label", "lmem-label", "Timeout (s)"), timeoutIn);
-    row1.append(fTemp, fTo);
-
-    const makeToggle = (label: string, desc: string, checked: boolean, onChange: (val: boolean) => void) => {
-      const lbl = el("label", "lmem-toggle");
-      const copy = el("div", "lmem-toggle-copy");
-      copy.append(el("strong", undefined, label), el("span", undefined, desc));
-      const cb = el("input");
-      cb.type = "checkbox";
-      cb.checked = checked;
-      cb.addEventListener("change", () => {
-        onChange(cb.checked);
-        markDirty();
-      });
-      lbl.append(copy, cb);
-      return lbl;
+    const connField = el("div", "lmem-field");
+    connField.append(el("label", "lmem-label", "Connection Profile"));
+    const connSlot = el("div", "lmem-control-slot");
+    const connOptions: SpindleSelectOption[] = state.connections.map((c) => ({
+      value: c.id,
+      label: c.name,
+      sublabel: `${c.provider} · ${c.model}`,
+      group: c.provider,
+    }));
+    const onConnChange = (val: string) => {
+      draft.controllerConnectionId = val || null;
+      scheduleAutoSave();
+      render(); // Remount model combobox against newly selected connection.
     };
+    const connFallback = () => {
+      connSlot.innerHTML = "";
+      const sel = el("select", "lmem-select");
+      const defOpt = el("option", undefined, "Use Active / Chat Connection");
+      defOpt.value = "";
+      sel.append(defOpt);
+      for (const c of state!.connections) {
+        const opt = el("option", undefined, `${c.name} (${c.provider} · ${c.model})`);
+        opt.value = c.id;
+        if (draft.controllerConnectionId === c.id) opt.selected = true;
+        sel.append(opt);
+      }
+      sel.addEventListener("change", () => onConnChange(sel.value));
+      connSlot.append(sel);
+    };
+    if (typeof ctx.components?.mountSelect === "function") {
+      queueMount(
+        () =>
+          ctx.components.mountSelect(connSlot, {
+            value: draft.controllerConnectionId ?? "",
+            options: connOptions,
+            placeholder: "Use Active / Chat Connection",
+            searchPlaceholder: "Search connections…",
+            emptyMessage: "No LLM connections found.",
+            clearable: true,
+            clearLabel: "Use Active / Chat Connection",
+            ariaLabel: "Sidecar connection profile",
+            onChange: onConnChange,
+          }),
+        connFallback,
+      );
+    } else {
+      connFallback();
+    }
+    connField.append(connSlot);
 
-    card1.append(
-      fConn,
-      fModel,
-      row1,
-      makeToggle("Disable Sidecar Reasoning", "Sends reasoning: off for fast, cheap extraction calls.", draft.disableControllerReasoning, (v) => {
-        draft.disableControllerReasoning = v;
+    const modelField = el("div", "lmem-field");
+    modelField.append(el("label", "lmem-label", "Model Override"));
+    const modelSlot = el("div", "lmem-control-slot");
+    const selectedConn = state.connections.find((c) => c.id === draft.controllerConnectionId);
+    const onModelChange = (val: string) => {
+      draft.controllerModel = val.trim();
+      scheduleAutoSave();
+    };
+    const modelFallback = () => {
+      modelSlot.innerHTML = "";
+      const inp = el("input", "lmem-input");
+      inp.placeholder = selectedConn?.model || "Leave blank to use connection default";
+      inp.value = draft.controllerModel;
+      inp.addEventListener("input", () => onModelChange(inp.value));
+      modelSlot.append(inp);
+    };
+    if (typeof ctx.components?.mountModelCombobox === "function") {
+      queueMount(
+        () =>
+          ctx.components.mountModelCombobox(modelSlot, {
+            value: draft.controllerModel,
+            connection: draft.controllerConnectionId
+              ? { kind: "llm", id: draft.controllerConnectionId }
+              : { kind: "llm" },
+            appearance: "standard",
+            placeholder: selectedConn?.model || "Use connection default",
+            browseHint: selectedConn?.model
+              ? `Connection default: ${selectedConn.model}`
+              : "Leave blank to use the active connection's default model.",
+            emptyMessage: "No models returned by this connection.",
+            disabled: !state?.permissions.generation,
+            onChange: onModelChange,
+          }),
+        modelFallback,
+      );
+    } else {
+      modelFallback();
+    }
+    modelField.append(modelSlot);
+
+    const row1 = el("div", "lmem-field-row");
+    row1.append(
+      renderNumberField("Temperature", draft.controllerTemperature, 0, 1.5, 0.05, false, (n) => {
+        draft.controllerTemperature = n;
+        scheduleAutoSave();
+      }),
+      renderNumberField("Timeout (seconds)", draft.controllerTimeoutSeconds, 15, 300, 5, true, (n) => {
+        draft.controllerTimeoutSeconds = n;
+        scheduleAutoSave();
       }),
     );
 
     const testRow = el("div", "lmem-toolbar");
     testRow.append(
-      btn("Test Sidecar Connection", async () => {
-        testResult = null;
-        try {
-          const res = await request<Extract<BackendToFrontend, { type: "test_controller_result" }>>({
-            type: "test_controller",
-            requestId: createReqId(),
-            chatId: state?.activeChatId ?? null,
-            settings: draft,
-          });
-          testResult = { ok: res.ok, message: `${res.message}${res.model ? ` (${res.model})` : ""}` };
-          render();
-        } catch (err) {
-          testResult = { ok: false, message: err instanceof Error ? err.message : String(err) };
-          render();
-        }
-      }),
+      btn(
+        "Test Sidecar",
+        async () => {
+          testResult = null;
+          try {
+            const res = await request<Extract<BackendToFrontend, { type: "test_controller_result" }>>({
+              type: "test_controller",
+              requestId: createReqId(),
+              chatId: state?.activeChatId ?? null,
+              settings: draft,
+            });
+            testResult = { ok: res.ok, message: `${res.message}${res.model ? ` (${res.model})` : ""}` };
+            render();
+          } catch (err) {
+            testResult = { ok: false, message: err instanceof Error ? err.message : String(err) };
+            render();
+          }
+        },
+        "default",
+        { small: true, icon: "zap" },
+      ),
     );
     if (testResult) {
-      testRow.append(pill(testResult.ok ? "OK" : "Failed", testResult.ok ? "good" : "danger"), el("span", "lmem-hint", testResult.message));
+      testRow.append(pill(testResult.ok ? "Connected" : "Failed", testResult.ok ? "good" : "danger"), el("span", "lmem-hint", testResult.message));
     }
-    card1.append(testRow);
+
+    card1.append(
+      connField,
+      modelField,
+      row1,
+      renderSwitchControl("Disable Sidecar Reasoning", "Passes reasoning: off for fast, low-cost extraction calls.", draft.disableControllerReasoning, (v) => {
+        draft.disableControllerReasoning = v;
+        scheduleAutoSave();
+      }),
+      testRow,
+    );
     view.append(card1);
 
-    // Compression & Cache Settings
+    // Card 2: Chronicle & Cache Tuning with Quick Presets!
     const card2 = el("div", "lmem-card");
     card2.append(el("span", "lmem-section-title", "Chronicle & Cache Tuning"));
 
-    const numField = (label: string, val: number, min: number, max: number, onSet: (n: number) => void) => {
-      const f = el("div", "lmem-field");
-      const inp = el("input", "lmem-input");
-      inp.type = "number";
-      inp.min = String(min);
-      inp.max = String(max);
-      inp.value = String(val);
-      inp.addEventListener("input", () => {
-        onSet(Number(inp.value));
-        markDirty();
-      });
-      f.append(el("label", "lmem-label", label), inp);
-      return f;
+    const presetRow = el("div", "lmem-preset-row");
+    const applyPreset = (
+      label: string,
+      patch: Partial<LumiMemorySettings>,
+      updateMode?: LedgerUpdateMode,
+    ) => {
+      Object.assign(draft, patch);
+      if (updateMode && state?.activeChatId) {
+        send({ type: "set_update_policy", chatId: state.activeChatId, mode: updateMode, lagTurns: 0 });
+      }
+      scheduleAutoSave();
+      showNotice("info", `Applied "${label}" preset.`);
     };
+    const makePreset = (label: string, patch: Partial<LumiMemorySettings>, mode?: LedgerUpdateMode) => {
+      const chip = el("button", "lmem-preset-chip", label);
+      chip.type = "button";
+      chip.addEventListener("click", () => applyPreset(label, patch, mode));
+      return chip;
+    };
+    presetRow.append(
+      makePreset("Balanced (Scene-Aware)", { verbatimTailMessages: 8, minChapterMessages: 8, maxChapterMessages: 16, sealOnSceneShifts: true, dynamicTokenBudget: 1400 }, "immediate"),
+      makePreset("40→20 Windowed", { verbatimTailMessages: 20, minChapterMessages: 20, maxChapterMessages: 20, sealOnSceneShifts: false, dynamicTokenBudget: 1600 }, "windowed"),
+      makePreset("Marathon (1,000+ Turns)", { verbatimTailMessages: 10, minChapterMessages: 12, maxChapterMessages: 20, chaptersPerArc: 4, arcsPerVolume: 3, sealOnSceneShifts: true }),
+      makePreset("Tight Context", { verbatimTailMessages: 6, minChapterMessages: 6, maxChapterMessages: 10, dynamicTokenBudget: 900 }),
+    );
+    card2.append(presetRow);
 
     const windowPreview = el("div", "lmem-hint");
     const refreshWindowPreview = () => {
@@ -1252,135 +1805,178 @@ export function setup(ctx: SpindleFrontendContext): () => void {
       const maxC = Math.max(minC, Math.round(draft.maxChapterMessages || minC));
       const tail = Math.max(2, Math.round(draft.verbatimTailMessages || 2));
       const batchLabel = minC === maxC ? `${maxC}` : `${minC}–${maxC}`;
-      windowPreview.textContent = `Seals oldest ${batchLabel} msgs once ${tail + maxC} uncovered msgs accumulate (keeps newest ${tail} verbatim).`;
+      windowPreview.textContent = `Window cadence: triggers at ${tail + maxC} uncovered msgs → seals oldest ${batchLabel}, keeps newest ${tail} verbatim.`;
     };
     refreshWindowPreview();
 
     const g1 = el("div", "lmem-field-row");
     g1.append(
-      numField("Verbatim Tail (msgs)", draft.verbatimTailMessages, 2, 80, (n) => {
+      renderNumberField("Verbatim Tail (msgs)", draft.verbatimTailMessages, 2, 80, 1, true, (n) => {
         draft.verbatimTailMessages = n;
         refreshWindowPreview();
+        scheduleAutoSave();
       }),
-      numField("Late-Tail Depth K", draft.lateTailDepth, 1, 10, (n) => (draft.lateTailDepth = n)),
+      renderNumberField("Late-Tail Depth K", draft.lateTailDepth, 1, 10, 1, true, (n) => {
+        draft.lateTailDepth = n;
+        scheduleAutoSave();
+      }),
     );
     const g2 = el("div", "lmem-field-row");
     g2.append(
-      numField("Min Chapter (msgs)", draft.minChapterMessages, 4, 80, (n) => {
+      renderNumberField("Min Chapter (msgs)", draft.minChapterMessages, 4, 80, 1, true, (n) => {
         draft.minChapterMessages = n;
         refreshWindowPreview();
+        scheduleAutoSave();
       }),
-      numField("Max Chapter (msgs)", draft.maxChapterMessages, 4, 120, (n) => {
+      renderNumberField("Max Chapter (msgs)", draft.maxChapterMessages, 4, 120, 1, true, (n) => {
         draft.maxChapterMessages = n;
         refreshWindowPreview();
+        scheduleAutoSave();
       }),
     );
     const g3 = el("div", "lmem-field-row");
     g3.append(
-      numField("Chapters per Arc", draft.chaptersPerArc, 2, 16, (n) => (draft.chaptersPerArc = n)),
-      numField("Arcs per Volume", draft.arcsPerVolume, 2, 12, (n) => (draft.arcsPerVolume = n)),
+      renderNumberField("Chapters per Arc", draft.chaptersPerArc, 2, 16, 1, true, (n) => {
+        draft.chaptersPerArc = n;
+        scheduleAutoSave();
+      }),
+      renderNumberField("Arcs per Volume", draft.arcsPerVolume, 2, 12, 1, true, (n) => {
+        draft.arcsPerVolume = n;
+        scheduleAutoSave();
+      }),
     );
     const g4 = el("div", "lmem-field-row");
-    const roleSel = el("select", "lmem-select");
-    for (const [val, label] of [
-      ["system", "system (default)"],
-      ["assistant", "assistant (Anthropic-safe)"],
-      ["user", "user"],
-    ] as const) {
-      const opt = el("option", undefined, label);
-      opt.value = val;
-      if (draft.chronicleRole === val) opt.selected = true;
-      roleSel.append(opt);
+    const roleField = el("div", "lmem-field");
+    roleField.append(el("label", "lmem-label", "Spliced Chronicle Role"));
+    const roleSlot = el("div", "lmem-control-slot");
+    const roleOptions: SpindleSelectOption[] = [
+      { value: "system", label: "system", sublabel: "Default chronicle role" },
+      { value: "assistant", label: "assistant", sublabel: "Best for Anthropic / strict roles" },
+      { value: "user", label: "user", sublabel: "Alternative role" },
+    ];
+    const onRoleChange = (val: string) => {
+      draft.chronicleRole = val as LumiMemorySettings["chronicleRole"];
+      scheduleAutoSave();
+    };
+    const roleFallback = () => {
+      roleSlot.innerHTML = "";
+      const sel = el("select", "lmem-select");
+      for (const o of roleOptions) {
+        const opt = el("option", undefined, `${o.label} — ${o.sublabel ?? ""}`);
+        opt.value = o.value;
+        if (draft.chronicleRole === o.value) opt.selected = true;
+        sel.append(opt);
+      }
+      sel.addEventListener("change", () => onRoleChange(sel.value));
+      roleSlot.append(sel);
+    };
+    if (typeof ctx.components?.mountSelect === "function") {
+      queueMount(
+        () => ctx.components.mountSelect(roleSlot, { value: draft.chronicleRole, options: roleOptions, ariaLabel: "Spliced chronicle role", onChange: onRoleChange }),
+        roleFallback,
+      );
+    } else {
+      roleFallback();
     }
-    roleSel.addEventListener("change", () => {
-      draft.chronicleRole = roleSel.value as LumiMemorySettings["chronicleRole"];
-      markDirty();
-    });
-    const fRole = el("div", "lmem-field");
-    fRole.append(el("label", "lmem-label", "Spliced Chronicle Role"), roleSel);
+    roleField.append(roleSlot);
+
     g4.append(
-      numField("Dynamic Token Budget", draft.dynamicTokenBudget, 300, 8000, (n) => (draft.dynamicTokenBudget = n)),
-      fRole,
+      renderNumberField("Dynamic Token Budget", draft.dynamicTokenBudget, 300, 8000, 100, true, (n) => {
+        draft.dynamicTokenBudget = n;
+        scheduleAutoSave();
+      }),
+      roleField,
     );
 
-    const placeSel = el("select", "lmem-select");
-    for (const [val, label] of [
-      ["late_tail", "Late Tail (Best KV Cache Hit Rate)"],
-      ["before_verbatim", "Before Verbatim History"],
-      ["system_top", "Top of System Prompt"],
-    ] as const) {
-      const opt = el("option", undefined, label);
-      opt.value = val;
-      if (draft.injectionPlacement === val) opt.selected = true;
-      placeSel.append(opt);
+    const placeField = el("div", "lmem-field");
+    placeField.append(el("label", "lmem-label", "Zone B Dynamic Recall Placement"));
+    const placeSlot = el("div", "lmem-control-slot");
+    const placeOptions: SpindleSelectOption[] = [
+      { value: "late_tail", label: "Late Tail (Recommended)", sublabel: "Maximum KV prefix cache hit rate" },
+      { value: "before_verbatim", label: "Before Verbatim History", sublabel: "Immediately after spliced chapters" },
+      { value: "system_top", label: "Top of System Prompt", sublabel: "Legacy placement" },
+    ];
+    const onPlaceChange = (val: string) => {
+      draft.injectionPlacement = val as LumiMemorySettings["injectionPlacement"];
+      scheduleAutoSave();
+    };
+    const placeFallback = () => {
+      placeSlot.innerHTML = "";
+      const sel = el("select", "lmem-select");
+      for (const o of placeOptions) {
+        const opt = el("option", undefined, `${o.label} — ${o.sublabel ?? ""}`);
+        opt.value = o.value;
+        if (draft.injectionPlacement === o.value) opt.selected = true;
+        sel.append(opt);
+      }
+      sel.addEventListener("change", () => onPlaceChange(sel.value));
+      placeSlot.append(sel);
+    };
+    if (typeof ctx.components?.mountSelect === "function") {
+      queueMount(
+        () => ctx.components.mountSelect(placeSlot, { value: draft.injectionPlacement, options: placeOptions, ariaLabel: "Dynamic ledger placement", onChange: onPlaceChange }),
+        placeFallback,
+      );
+    } else {
+      placeFallback();
     }
-    placeSel.addEventListener("change", () => {
-      draft.injectionPlacement = placeSel.value as LumiMemorySettings["injectionPlacement"];
-      markDirty();
-    });
-    const fPlace = el("div", "lmem-field");
-    fPlace.append(el("label", "lmem-label", "Dynamic Ledger Placement"), placeSel);
+    placeField.append(placeSlot);
 
     card2.append(
-      fPlace,
+      placeField,
       g1,
       g2,
       windowPreview,
       g3,
       g4,
-      makeToggle("Seal on Scene Shifts", "Seal early at detected scene breaks inside Min–Max. Turn off for exact fixed-size chapters.", draft.sealOnSceneShifts, (v) => {
+      renderSwitchControl("Seal on Scene Shifts", "Seals cleanly on detected scene breaks inside Min–Max. Turn off for strict fixed-size windows.", draft.sealOnSceneShifts, (v) => {
         draft.sealOnSceneShifts = v;
+        scheduleAutoSave();
       }),
-      makeToggle("Strict Epistemic Isolation", "Omit active secrets when no knower is present in the scene.", draft.epistemicStrictMode, (v) => {
+      renderSwitchControl("Strict Epistemic Isolation", "Omits unpinned active secrets whenever no knower is present in the scene.", draft.epistemicStrictMode, (v) => {
         draft.epistemicStrictMode = v;
+        scheduleAutoSave();
       }),
-      makeToggle("Semantic Embedding Boost", "Use Lumiverse embeddings (if granted) to retrieve long-range callbacks.", draft.embeddingsEnabled, (v) => {
+      renderSwitchControl("Semantic Embedding Boost", "Uses Lumiverse embeddings (if granted) to boost long-range callback recall.", draft.embeddingsEnabled, (v) => {
         draft.embeddingsEnabled = v;
+        scheduleAutoSave();
       }),
-      makeToggle("LumiState / LumiMind Interop", "Share scene cast and open threads over lumi_state.v1.", draft.lumiStateInterop, (v) => {
+      renderSwitchControl("LumiState / LumiMind Interop", "Publishes lumi_state.v1 and consumes companion scene presence.", draft.lumiStateInterop, (v) => {
         draft.lumiStateInterop = v;
+        scheduleAutoSave();
       }),
-      makeToggle("Auto-Seal Chapters", "Automatically seal chapters at scene boundaries behind verbatim tail.", draft.autoSealChapters, (v) => {
+      renderSwitchControl("Auto-Seal Chapters", "Automatically seals older turns into delta chapters behind the verbatim tail.", draft.autoSealChapters, (v) => {
         draft.autoSealChapters = v;
+        scheduleAutoSave();
       }),
-      makeToggle("Auto-Consolidate Arcs", "Merge oldest chapters into an Arc while keeping active anchors verbatim.", draft.autoConsolidateArcs, (v) => {
+      renderSwitchControl("Auto-Consolidate Arcs", "Rolls up oldest chapters into an Arc while preserving active anchors verbatim.", draft.autoConsolidateArcs, (v) => {
         draft.autoConsolidateArcs = v;
+        scheduleAutoSave();
       }),
-      makeToggle("Auto-Consolidate Volumes", "Merge oldest arcs into a Volume for 1,000+ turn campaigns.", draft.autoConsolidateVolumes, (v) => {
+      renderSwitchControl("Auto-Consolidate Volumes", "Rolls up oldest arcs into a Volume for 1,000+ turn campaigns.", draft.autoConsolidateVolumes, (v) => {
         draft.autoConsolidateVolumes = v;
+        scheduleAutoSave();
       }),
     );
     view.append(card2);
 
-    const saveRow = el("div", "lmem-toolbar");
-    saveRow.append(
-      btn(
-        "Save Settings",
-        async () => {
-          try {
-            const res = await request<Extract<BackendToFrontend, { type: "settings_saved" }>>({
-              type: "save_settings",
-              requestId: createReqId(),
-              chatId: state?.activeChatId ?? null,
-              patch: draft,
-            });
-            settingsDraft = { ...res.settings };
-            settingsDirty = false;
-            render();
-          } catch (err) {
-            showNotice("error", err instanceof Error ? err.message : String(err));
-          }
-        },
-        "primary",
-      ),
-    );
-    view.append(saveRow);
     return view;
   }
 
   function render(): void {
+    const prevScrollTop = drawer.root.scrollTop;
+    destroyMountedComponents();
+    saveStatusNode = null;
+    ledgerListHost = null;
     root.innerHTML = "";
+
     root.append(renderHeader());
+
+    if (state?.busy.working && state.busy.phase) {
+      const live = el("div", "lmem-live-banner");
+      live.append(el("span", "lmem-pulse"), el("span", undefined, state.busy.phase));
+      root.append(live);
+    }
 
     if (notice) {
       const box = el("div", `lmem-notice lmem-notice-${notice.tone}`);
@@ -1397,30 +1993,30 @@ export function setup(ctx: SpindleFrontendContext): () => void {
     const tl = state?.timeline;
     if (!tl || !tl.active) {
       if (activeTab === "settings") {
-        const nav = el("div", "lmem-toolbar");
-        nav.append(btn("← Back", () => { activeTab = "chronicle"; render(); }, "quiet", true));
-        root.append(nav, renderSettingsView());
+        const back = el("div", "lmem-toolbar");
+        back.append(btn("← Back", () => { activeTab = "chronicle"; render(); }, "quiet", { small: true }));
+        root.append(back, renderSettingsView());
       } else {
         root.append(renderActivationHero());
-        const foot = el("div", "lmem-toolbar");
-        foot.style.justifyContent = "center";
-        foot.append(btn("Configure Sidecar Settings", () => { activeTab = "settings"; render(); }, "quiet", true));
-        root.append(foot);
       }
+      flushMounts();
+      drawer.root.scrollTop = prevScrollTop;
       return;
     }
 
-    const nav = el("div", "lmem-nav");
-    const navItems: Array<{ id: MainTab; label: string }> = [
-      { id: "chronicle", label: "Chronicle" },
-      { id: "ledger", label: "Ledger" },
-      { id: "preview", label: "Preview" },
-      { id: "diagnostics", label: "Health" },
-      { id: "settings", label: "Settings" },
+    const nav = el("nav", "lmem-nav");
+    nav.setAttribute("aria-label", "LumiMemory views");
+    const navItems: Array<{ id: MainTab; label: string; icon: string }> = [
+      { id: "chronicle", label: "Chronicle", icon: "chronicle" },
+      { id: "ledger", label: "Ledger", icon: "ledger" },
+      { id: "preview", label: "Preview", icon: "preview" },
+      { id: "diagnostics", label: "Health", icon: "health" },
+      { id: "settings", label: "Settings", icon: "settings" },
     ];
     for (const item of navItems) {
-      const b = el("button", activeTab === item.id ? "lmem-nav-btn active" : "lmem-nav-btn", item.label);
+      const b = el("button", activeTab === item.id ? "lmem-nav-btn active" : "lmem-nav-btn");
       b.type = "button";
+      b.append(icon(item.icon, true), el("span", "lmem-nav-label", item.label));
       b.addEventListener("click", () => {
         activeTab = item.id;
         render();
@@ -1434,6 +2030,9 @@ export function setup(ctx: SpindleFrontendContext): () => void {
     else if (activeTab === "preview") root.append(renderPreviewView());
     else if (activeTab === "diagnostics") root.append(renderDiagnosticsView());
     else root.append(renderSettingsView());
+
+    flushMounts();
+    drawer.root.scrollTop = prevScrollTop;
   }
 
   const unsubBackend = ctx.onBackendMessage((raw) => {
@@ -1451,12 +2050,13 @@ export function setup(ctx: SpindleFrontendContext): () => void {
     if (msg.type === "state") {
       if (state?.activeChatId !== msg.state.activeChatId) {
         previewData = null;
+        openChronicleIds.clear();
       }
       state = msg.state;
-      if (!settingsDraft || !settingsDirty) {
+      if (!settingsDraft || saveStatus === "saved") {
         settingsDraft = { ...msg.state.settings };
-        settingsDirty = false;
       }
+      updateBadge();
       render();
     } else if (msg.type === "notice") {
       showNotice(msg.tone, msg.message);
@@ -1491,6 +2091,8 @@ export function setup(ctx: SpindleFrontendContext): () => void {
 
   return () => {
     if (noticeTimer) clearTimeout(noticeTimer);
+    if (autoSaveTimer) clearTimeout(autoSaveTimer);
+    destroyMountedComponents();
     for (const req of pendingRequests.values()) {
       clearTimeout(req.timer);
       req.reject(new Error("LumiMemory closed."));

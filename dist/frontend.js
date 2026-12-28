@@ -178,6 +178,7 @@ var LUMI_MEMORY_CSS = `
   --lmem-radius-sm: var(--lumiverse-radius-sm, 6px);
   --lmem-radius: var(--lumiverse-radius-md, 9px);
   --lmem-radius-lg: var(--lumiverse-radius-lg, 13px);
+  --lmem-radius-xl: var(--lumiverse-radius-xl, 18px);
   --lmem-transition: var(--lumiverse-transition-fast, 150ms ease);
   color: var(--lmem-text);
   font-family: var(--lumiverse-font-family, inherit);
@@ -189,43 +190,99 @@ var LUMI_MEMORY_CSS = `
 .lmem-root h1, .lmem-root h2, .lmem-root h3, .lmem-root p { margin: 0; }
 .lmem-root :where(button, input, select, textarea) { font: inherit; }
 .lmem-root :where(button) { color: inherit; }
+.lmem-icon > svg, .lmem-mark > svg, .lmem-hero-emblem > svg { display: block; width: 100%; height: 100%; }
 
 .lmem-drawer {
   container-type: inline-size;
   min-height: 100%;
-  padding: 14px 14px 28px;
+  padding: 15px 14px 30px;
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  background: radial-gradient(circle at 100% 0, color-mix(in srgb, var(--lmem-accent) 8%, transparent), transparent 34%), transparent;
+  gap: 13px;
+  background:
+    radial-gradient(circle at 100% 0, color-mix(in srgb, var(--lmem-accent) 9%, transparent), transparent 34%),
+    transparent;
 }
 
+/* Header */
 .lmem-header {
   display: grid;
-  grid-template-columns: 36px minmax(0, 1fr) auto;
+  grid-template-columns: 38px minmax(0, 1fr) auto;
   gap: 10px;
   align-items: center;
 }
-
 .lmem-mark {
-  width: 36px;
-  height: 36px;
-  padding: 7px;
+  width: 38px;
+  height: 38px;
+  padding: 8px;
   border: 1px solid color-mix(in srgb, var(--lmem-accent) 36%, var(--lmem-line));
-  border-radius: 11px;
+  border-radius: 12px;
   color: var(--lmem-accent);
   background: linear-gradient(145deg, var(--lmem-accent-soft), var(--lmem-fill));
-  display: flex;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.06), 0 8px 24px rgba(0,0,0,.16);
+}
+.lmem-brand-copy { min-width: 0; }
+.lmem-title-row { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+.lmem-eyebrow {
+  color: var(--lmem-accent);
+  font-size: 10px;
+  font-weight: 750;
+  letter-spacing: .13em;
+  text-transform: uppercase;
+}
+.lmem-subtitle {
+  color: var(--lmem-muted);
+  font-size: 11px;
+  margin-top: 2px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lmem-tool-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--lmem-line);
+  border-radius: 10px;
+  background: var(--lmem-fill);
+}
+
+/* Icons & Icon Buttons */
+.lmem-icon { width: 15px; height: 15px; display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; }
+.lmem-icon-sm { width: 13px; height: 13px; }
+.lmem-icon-btn {
+  appearance: none;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
+  flex: 0 0 auto;
+  width: 28px;
+  height: 28px;
+  padding: 6px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  color: var(--lmem-muted);
+  background: transparent;
+  cursor: pointer;
+  transition: all var(--lmem-transition);
 }
-.lmem-mark svg, .lmem-icon svg { width: 100%; height: 100%; display: block; }
-.lmem-icon { width: 14px; height: 14px; display: inline-flex; flex: 0 0 auto; }
+.lmem-icon-btn:hover:not(:disabled) { color: var(--lmem-text); background: var(--lmem-fill-hover); border-color: var(--lmem-line); }
+.lmem-icon-btn.active { color: var(--lmem-accent); background: var(--lmem-accent-muted); border-color: color-mix(in srgb, var(--lmem-accent) 28%, var(--lmem-line)); }
+.lmem-icon-btn.good { color: var(--lmem-success); }
+.lmem-icon-btn.danger:hover:not(:disabled) { color: var(--lmem-danger); background: color-mix(in srgb, var(--lmem-danger) 10%, transparent); border-color: color-mix(in srgb, var(--lmem-danger) 28%, var(--lmem-line)); }
+.lmem-icon-btn.primary { color: var(--lmem-accent-fg); background: var(--lmem-accent); border-color: var(--lmem-accent); }
+.lmem-icon-btn.primary:hover:not(:disabled) { background: var(--lmem-accent-hover); border-color: var(--lmem-accent-hover); }
+.lmem-icon-btn:disabled { opacity: .38; cursor: not-allowed; }
+.lmem-icon-btn-xs { width: 24px; height: 24px; padding: 5px; border-radius: 6px; }
 
-.lmem-title-row { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
-.lmem-eyebrow { color: var(--lmem-accent); font-size: 10px; font-weight: 750; letter-spacing: .12em; text-transform: uppercase; }
-.lmem-subtitle { color: var(--lmem-muted); font-size: 11px; margin-top: 2px; }
+.lmem-root :is(.lmem-icon-btn, .lmem-nav-btn, .lmem-btn, .lmem-subnav-btn, .lmem-preset-chip):focus-visible {
+  outline: 2px solid var(--lmem-accent);
+  outline-offset: 2px;
+}
 
+/* Pills & Badges */
 .lmem-pill {
   display: inline-flex;
   align-items: center;
@@ -235,25 +292,40 @@ var LUMI_MEMORY_CSS = `
   border: 1px solid var(--lmem-line);
   background: var(--lmem-fill);
   color: var(--lmem-muted);
-  font-size: 10px;
+  font-size: 9.5px;
   font-weight: 700;
   white-space: nowrap;
 }
 .lmem-pill-good { color: var(--lmem-success); border-color: color-mix(in srgb, var(--lmem-success) 35%, var(--lmem-line)); background: color-mix(in srgb, var(--lmem-success) 10%, transparent); }
-.lmem-pill-accent { color: var(--lmem-accent); border-color: color-mix(in srgb, var(--lmem-accent) 35%, var(--lmem-line)); background: var(--lmem-accent-muted); }
+.lmem-pill-accent { color: var(--lmem-accent); border-color: color-mix(in srgb, var(--lmem-accent) 36%, var(--lmem-line)); background: var(--lmem-accent-muted); }
 .lmem-pill-warn { color: var(--lmem-warning); border-color: color-mix(in srgb, var(--lmem-warning) 35%, var(--lmem-line)); background: color-mix(in srgb, var(--lmem-warning) 10%, transparent); }
 .lmem-pill-danger { color: var(--lmem-danger); border-color: color-mix(in srgb, var(--lmem-danger) 35%, var(--lmem-line)); background: color-mix(in srgb, var(--lmem-danger) 10%, transparent); }
 
-.lmem-actions { display: inline-flex; align-items: center; gap: 4px; }
+.lmem-mini-badge {
+  padding: 1px 5px;
+  border: 1px solid var(--lmem-line);
+  border-radius: 5px;
+  background: var(--lmem-panel);
+  color: var(--lmem-dim);
+  font-size: 8.5px;
+  font-weight: 750;
+  text-transform: uppercase;
+  letter-spacing: .04em;
+}
+.lmem-mini-badge.accent { color: var(--lmem-accent); border-color: color-mix(in srgb, var(--lmem-accent) 30%, var(--lmem-line)); }
+.lmem-mini-badge.good { color: var(--lmem-success); border-color: color-mix(in srgb, var(--lmem-success) 30%, var(--lmem-line)); }
+.lmem-mini-badge.warn { color: var(--lmem-warning); border-color: color-mix(in srgb, var(--lmem-warning) 30%, var(--lmem-line)); }
+.lmem-mini-badge.danger { color: var(--lmem-danger); border-color: color-mix(in srgb, var(--lmem-danger) 30%, var(--lmem-line)); }
 
+/* Buttons */
 .lmem-btn {
   appearance: none;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
-  min-height: 30px;
-  padding: 5px 10px;
+  min-height: 31px;
+  padding: 6px 11px;
   border: 1px solid var(--lmem-line);
   border-radius: 8px;
   background: var(--lmem-panel);
@@ -262,19 +334,21 @@ var LUMI_MEMORY_CSS = `
   font-weight: 650;
   cursor: pointer;
   transition: all var(--lmem-transition);
+  white-space: nowrap;
 }
-.lmem-btn:hover:not(:disabled) { border-color: var(--lmem-line-hover); background: var(--lmem-raised); }
+.lmem-btn:hover:not(:disabled) { border-color: var(--lmem-line-hover); background: var(--lmem-raised); transform: translateY(-1px); }
 .lmem-btn:disabled { opacity: .45; cursor: not-allowed; }
-.lmem-btn-primary { color: var(--lmem-accent-fg); background: var(--lmem-accent); border-color: var(--lmem-accent); }
+.lmem-btn-primary { color: var(--lmem-accent-fg); background: var(--lmem-accent); border-color: var(--lmem-accent); box-shadow: 0 2px 10px color-mix(in srgb, var(--lmem-accent) 22%, transparent); }
 .lmem-btn-primary:hover:not(:disabled) { background: var(--lmem-accent-hover); border-color: var(--lmem-accent-hover); }
 .lmem-btn-danger { color: var(--lmem-danger); background: color-mix(in srgb, var(--lmem-danger) 8%, var(--lmem-panel)); border-color: color-mix(in srgb, var(--lmem-danger) 28%, var(--lmem-line)); }
-.lmem-btn-quiet { min-height: 24px; padding: 3px 6px; border-color: transparent; background: transparent; color: var(--lmem-muted); }
-.lmem-btn-quiet:hover:not(:disabled) { color: var(--lmem-text); background: var(--lmem-fill-hover); border-color: var(--lmem-line); }
-.lmem-btn-sm { min-height: 24px; padding: 3px 7px; font-size: 10px; }
+.lmem-btn-quiet { min-height: 26px; padding: 4px 8px; border-color: transparent; background: transparent; color: var(--lmem-muted); }
+.lmem-btn-quiet:hover:not(:disabled) { color: var(--lmem-text); background: var(--lmem-fill-hover); border-color: var(--lmem-line); transform: none; }
+.lmem-btn-sm { min-height: 25px; padding: 3px 8px; font-size: 10.5px; }
 
+/* Navigation */
 .lmem-nav {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 3px;
   padding: 3px;
   border: 1px solid var(--lmem-line);
@@ -283,12 +357,349 @@ var LUMI_MEMORY_CSS = `
 }
 .lmem-nav-btn {
   appearance: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 0;
+  min-height: 34px;
   border: 0;
   border-radius: 7px;
   padding: 6px 4px;
   background: transparent;
   color: var(--lmem-muted);
+  font-size: 10.5px;
+  font-weight: 650;
+  cursor: pointer;
+  transition: all var(--lmem-transition);
+}
+.lmem-nav-btn:hover { color: var(--lmem-text); background: var(--lmem-fill-hover); }
+.lmem-nav-btn.active {
+  color: var(--lmem-accent);
+  background: var(--lmem-raised);
+  box-shadow: 0 1px 4px rgba(0,0,0,.18), inset 0 1px 0 rgba(255,255,255,.04);
+}
+.lmem-nav-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@container (max-width: 390px) {
+  .lmem-nav-btn { flex-direction: column; gap: 2px; padding: 6px 2px; font-size: 9px; }
+}
+
+/* Status & Notices */
+.lmem-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 9px 11px;
+  border-radius: var(--lmem-radius);
+  border: 1px solid var(--lmem-line);
+  background: var(--lmem-panel);
+  color: var(--lmem-muted);
   font-size: 11px;
+}
+.lmem-notice-dot { width: 7px; height: 7px; margin-top: 5px; border-radius: 50%; flex: 0 0 auto; background: var(--lmem-accent); box-shadow: 0 0 0 3px var(--lmem-accent-muted); }
+.lmem-notice-success .lmem-notice-dot { background: var(--lmem-success); box-shadow: 0 0 0 3px color-mix(in srgb, var(--lmem-success) 14%, transparent); }
+.lmem-notice-warning .lmem-notice-dot { background: var(--lmem-warning); box-shadow: 0 0 0 3px color-mix(in srgb, var(--lmem-warning) 14%, transparent); }
+.lmem-notice-error .lmem-notice-dot { background: var(--lmem-danger); box-shadow: 0 0 0 3px color-mix(in srgb, var(--lmem-danger) 14%, transparent); }
+
+.lmem-live-banner {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 9px;
+  align-items: center;
+  padding: 9px 11px;
+  border: 1px solid color-mix(in srgb, var(--lmem-accent) 32%, var(--lmem-line));
+  border-radius: var(--lmem-radius);
+  background: linear-gradient(120deg, var(--lmem-accent-muted), var(--lmem-panel));
+}
+.lmem-pulse {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--lmem-accent);
+  box-shadow: 0 0 0 0 var(--lmem-accent-soft);
+  animation: lmem-pulse 1.7s ease-out infinite;
+}
+@keyframes lmem-pulse {
+  70% { box-shadow: 0 0 0 7px transparent; }
+  100% { box-shadow: 0 0 0 0 transparent; }
+}
+@keyframes lmem-spin { to { transform: rotate(360deg); } }
+
+/* Activation Hero */
+.lmem-hero {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 12px;
+  padding: 26px 18px;
+  margin-top: 4px;
+  border: 1px solid color-mix(in srgb, var(--lmem-accent) 26%, var(--lmem-line));
+  border-radius: var(--lmem-radius-xl);
+  background: linear-gradient(150deg, color-mix(in srgb, var(--lmem-accent) 10%, var(--lmem-panel)), var(--lmem-panel));
+}
+.lmem-hero::after {
+  content: "";
+  position: absolute;
+  width: 190px;
+  height: 190px;
+  border-radius: 50%;
+  right: -90px;
+  top: -100px;
+  background: var(--lmem-accent);
+  filter: blur(75px);
+  opacity: .11;
+  pointer-events: none;
+}
+.lmem-hero-visual {
+  position: relative;
+  width: 84px;
+  height: 84px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--lmem-accent);
+}
+.lmem-hero-emblem { width: 32px; height: 32px; z-index: 1; }
+.lmem-hero-ring {
+  position: absolute;
+  inset: 4px;
+  border: 1px solid color-mix(in srgb, var(--lmem-accent) 34%, transparent);
+  border-radius: 50%;
+}
+.lmem-hero-ring.inner {
+  inset: 16px;
+  border-style: dashed;
+  animation: lmem-spin 16s linear infinite;
+}
+.lmem-hero h2 { font-size: 19px; line-height: 1.2; letter-spacing: -.015em; }
+.lmem-hero p { font-size: 12px; color: var(--lmem-muted); max-width: 380px; }
+.lmem-chip-row { display: flex; flex-wrap: wrap; gap: 5px; justify-content: center; }
+
+/* View & Cards */
+.lmem-view { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.lmem-card {
+  padding: 12px 13px;
+  border: 1px solid var(--lmem-line);
+  border-radius: var(--lmem-radius-lg);
+  background: var(--lmem-panel);
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+.lmem-card-accent {
+  background: linear-gradient(135deg, color-mix(in srgb, var(--lmem-accent) 6%, var(--lmem-panel)), var(--lmem-panel));
+  border-color: color-mix(in srgb, var(--lmem-accent) 24%, var(--lmem-line));
+}
+.lmem-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.lmem-section-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 10px;
+  font-weight: 750;
+  letter-spacing: .09em;
+  text-transform: uppercase;
+  color: var(--lmem-muted);
+}
+
+/* KPI Grid */
+.lmem-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 7px;
+}
+@container (max-width: 360px) {
+  .lmem-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.lmem-kpi {
+  padding: 9px 10px;
+  border: 1px solid var(--lmem-line);
+  border-radius: var(--lmem-radius);
+  background: linear-gradient(160deg, var(--lmem-panel), var(--lmem-fill));
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.lmem-kpi-label { font-size: 9px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--lmem-dim); }
+.lmem-kpi-val { font-size: 17px; font-weight: 780; font-variant-numeric: tabular-nums; line-height: 1.15; }
+.lmem-kpi-val.good { color: var(--lmem-success); }
+.lmem-kpi-val.accent { color: var(--lmem-accent); }
+.lmem-kpi-sub { font-size: 9px; color: var(--lmem-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lmem-meter {
+  height: 4px;
+  border-radius: 999px;
+  background: var(--lmem-fill-hover);
+  overflow: hidden;
+  margin-top: 2px;
+}
+.lmem-meter-fill { height: 100%; border-radius: 999px; background: var(--lmem-accent); transition: width 220ms ease; }
+.lmem-meter-fill.good { background: var(--lmem-success); }
+
+/* Scene Cast Pills */
+.lmem-cast-rail { display: flex; flex-wrap: wrap; gap: 5px; }
+.lmem-cast-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px 3px 4px;
+  border: 1px solid var(--lmem-line);
+  border-radius: 999px;
+  background: var(--lmem-fill);
+  font-size: 11px;
+  font-weight: 600;
+}
+.lmem-cast-avatar {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--lmem-accent-soft);
+  color: var(--lmem-accent);
+  font-size: 8.5px;
+  font-weight: 800;
+}
+
+/* Chronicle Timeline Spine & Collapsible Entries */
+.lmem-timeline {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-left: 14px;
+}
+.lmem-timeline::before {
+  content: "";
+  position: absolute;
+  left: 4px;
+  top: 14px;
+  bottom: 14px;
+  width: 1.5px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--lmem-accent) 45%, var(--lmem-line)), var(--lmem-line));
+}
+.lmem-chron-entry {
+  position: relative;
+  border: 1px solid var(--lmem-line);
+  border-radius: var(--lmem-radius);
+  background: var(--lmem-fill);
+  overflow: hidden;
+  transition: border-color var(--lmem-transition);
+}
+.lmem-chron-entry[open] { border-color: var(--lmem-line-hover); background: color-mix(in srgb, var(--lmem-panel) 75%, var(--lmem-fill)); }
+.lmem-chron-entry::before {
+  content: "";
+  position: absolute;
+  left: -13.5px;
+  top: 15px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  border: 2px solid var(--lmem-panel);
+  background: var(--lmem-muted);
+}
+.lmem-chron-entry.tier-volume::before { background: var(--lmem-warning); box-shadow: 0 0 0 2px color-mix(in srgb, var(--lmem-warning) 28%, transparent); }
+.lmem-chron-entry.tier-arc::before { background: var(--lmem-accent); box-shadow: 0 0 0 2px var(--lmem-accent-muted); }
+.lmem-chron-entry.tier-chapter::before { background: var(--lmem-success); }
+
+.lmem-chron-summary {
+  list-style: none;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+  padding: 9px 10px;
+  cursor: pointer;
+  user-select: none;
+}
+.lmem-chron-summary::-webkit-details-marker { display: none; }
+.lmem-chron-summary:hover { background: var(--lmem-fill-hover); }
+.lmem-chron-chevron { transition: transform var(--lmem-transition); color: var(--lmem-dim); }
+.lmem-chron-entry[open] .lmem-chron-chevron { transform: rotate(180deg); }
+.lmem-chron-body {
+  padding: 0 11px 11px;
+  border-top: 1px solid var(--lmem-line);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.lmem-chron-text { padding-top: 8px; font-size: 12px; line-height: 1.55; white-space: pre-wrap; word-break: break-word; }
+
+/* Ledger Items */
+.lmem-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  padding: 10px 11px;
+  border: 1px solid var(--lmem-line);
+  border-radius: var(--lmem-radius);
+  background: var(--lmem-fill);
+  transition: border-color var(--lmem-transition);
+}
+.lmem-item:hover { border-color: var(--lmem-line-hover); }
+.lmem-item.pinned { border-left: 2.5px solid var(--lmem-accent); }
+.lmem-item.locked { background: linear-gradient(95deg, var(--lmem-accent-muted), var(--lmem-fill) 32%); }
+.lmem-item-main { min-width: 0; display: flex; flex-direction: column; gap: 5px; }
+.lmem-item-title { font-size: 12.5px; font-weight: 700; }
+.lmem-item-body { font-size: 12px; line-height: 1.5; white-space: pre-wrap; word-break: break-word; }
+.lmem-item-meta { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; font-size: 10px; color: var(--lmem-dim); }
+.lmem-item-rail { display: flex; flex-direction: column; gap: 2px; align-items: center; }
+
+.lmem-quote {
+  padding: 7px 10px;
+  border-left: 2.5px solid var(--lmem-accent);
+  background: var(--lmem-panel);
+  border-radius: 0 var(--lmem-radius-sm) var(--lmem-radius-sm) 0;
+  font-style: italic;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.lmem-epistemic-box {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 7px 9px;
+  border-radius: var(--lmem-radius-sm);
+  background: var(--lmem-panel);
+  border: 1px solid color-mix(in srgb, var(--lmem-accent) 22%, var(--lmem-line));
+  font-size: 11px;
+}
+.lmem-epistemic-row { display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
+.lmem-epistemic-dot { width: 6px; height: 6px; border-radius: 50%; flex: 0 0 auto; align-self: center; }
+.lmem-epistemic-dot.known { background: var(--lmem-success); }
+.lmem-epistemic-dot.hidden { background: var(--lmem-warning); }
+.lmem-epistemic-dot.false { background: var(--lmem-accent); }
+.lmem-epistemic-label { font-size: 9.5px; font-weight: 750; text-transform: uppercase; letter-spacing: .04em; color: var(--lmem-muted); }
+
+/* Search & Subnav */
+.lmem-subnav {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 3px;
+  padding: 3px;
+  border: 1px solid var(--lmem-line);
+  border-radius: 9px;
+  background: var(--lmem-fill);
+}
+.lmem-subnav-btn {
+  appearance: none;
+  padding: 5px 4px;
+  border-radius: 6px;
+  border: 0;
+  background: transparent;
+  color: var(--lmem-muted);
+  font-size: 10.5px;
   font-weight: 650;
   cursor: pointer;
   transition: all var(--lmem-transition);
@@ -297,226 +708,297 @@ var LUMI_MEMORY_CSS = `
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.lmem-nav-btn:hover { color: var(--lmem-text); background: var(--lmem-fill-hover); }
-.lmem-nav-btn.active { color: var(--lmem-accent); background: var(--lmem-raised); box-shadow: 0 1px 4px rgba(0,0,0,.16); }
+.lmem-subnav-btn:hover { color: var(--lmem-text); background: var(--lmem-fill-hover); }
+.lmem-subnav-btn.active { color: var(--lmem-accent); background: var(--lmem-raised); box-shadow: 0 1px 3px rgba(0,0,0,.15); }
 
-.lmem-subnav {
-  display: flex;
-  gap: 4px;
-  flex-wrap: wrap;
+.lmem-search-wrap {
+  position: relative;
+  flex: 1;
+  min-width: 120px;
 }
-.lmem-subnav-btn {
-  appearance: none;
-  padding: 4px 9px;
+.lmem-search-wrap > .lmem-icon {
+  position: absolute;
+  left: 9px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--lmem-dim);
+  pointer-events: none;
+}
+.lmem-search-wrap > .lmem-input { padding-left: 29px; }
+
+/* Visual Two-Zone Cache Bar */
+.lmem-zone-bar {
+  display: flex;
+  height: 10px;
   border-radius: 999px;
+  overflow: hidden;
+  background: var(--lmem-fill-hover);
   border: 1px solid var(--lmem-line);
+}
+.lmem-zone-seg { height: 100%; transition: width 250ms ease; }
+.lmem-zone-seg.prefix { background: linear-gradient(90deg, var(--lmem-success), color-mix(in srgb, var(--lmem-success) 75%, var(--lmem-accent))); }
+.lmem-zone-seg.dynamic { background: var(--lmem-accent); }
+.lmem-zone-seg.tail { background: var(--lmem-dim); opacity: .55; }
+.lmem-zone-legend { display: flex; flex-wrap: wrap; gap: 10px; font-size: 10px; color: var(--lmem-muted); }
+.lmem-legend-item { display: inline-flex; align-items: center; gap: 5px; }
+.lmem-legend-swatch { width: 8px; height: 8px; border-radius: 3px; }
+
+.lmem-code {
+  padding: 10px 11px;
+  border-radius: var(--lmem-radius);
+  border: 1px solid var(--lmem-line);
+  background: var(--lmem-bg);
+  color: var(--lmem-muted);
+  font-family: var(--lumiverse-font-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
+  font-size: 11px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-word;
+  max-height: 260px;
+  overflow-y: auto;
+  user-select: text;
+}
+
+/* Preset Chips & Mode Selector */
+.lmem-preset-row { display: flex; flex-wrap: wrap; gap: 5px; }
+.lmem-preset-chip {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 9px;
+  border: 1px solid var(--lmem-line);
+  border-radius: 999px;
+  background: var(--lmem-fill);
+  color: var(--lmem-muted);
+  font-size: 10.5px;
+  font-weight: 650;
+  cursor: pointer;
+  transition: all var(--lmem-transition);
+}
+.lmem-preset-chip:hover { color: var(--lmem-text); border-color: color-mix(in srgb, var(--lmem-accent) 45%, var(--lmem-line)); background: var(--lmem-accent-muted); }
+
+.lmem-mode-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+}
+@container (max-width: 340px) {
+  .lmem-mode-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.lmem-mode-btn {
+  appearance: none;
+  padding: 7px 6px;
+  border: 1px solid var(--lmem-line);
+  border-radius: 8px;
   background: var(--lmem-fill);
   color: var(--lmem-muted);
   font-size: 11px;
   font-weight: 650;
+  text-transform: capitalize;
   cursor: pointer;
+  transition: all var(--lmem-transition);
 }
-.lmem-subnav-btn.active {
+.lmem-mode-btn:hover { color: var(--lmem-text); border-color: var(--lmem-line-hover); }
+.lmem-mode-btn.active {
   color: var(--lmem-accent);
   border-color: color-mix(in srgb, var(--lmem-accent) 45%, var(--lmem-line));
   background: var(--lmem-accent-muted);
 }
 
-.lmem-notice {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 10px;
-  border-radius: var(--lmem-radius);
-  border: 1px solid var(--lmem-line);
-  background: var(--lmem-panel);
-  color: var(--lmem-muted);
-  font-size: 11px;
-}
-.lmem-notice-dot { width: 7px; height: 7px; border-radius: 50%; flex: 0 0 auto; background: var(--lmem-accent); }
-.lmem-notice-success .lmem-notice-dot { background: var(--lmem-success); }
-.lmem-notice-warning .lmem-notice-dot { background: var(--lmem-warning); }
-.lmem-notice-error .lmem-notice-dot { background: var(--lmem-danger); }
-
-.lmem-kpi-grid {
+/* Capability Matrix */
+.lmem-cap-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 7px;
-}
-@container (max-width: 340px) {
-  .lmem-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
-.lmem-kpi {
-  padding: 8px 9px;
-  border: 1px solid var(--lmem-line);
-  border-radius: var(--lmem-radius);
-  background: var(--lmem-panel);
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-.lmem-kpi-label { font-size: 9px; font-weight: 700; text-transform: uppercase; letter-spacing: .07em; color: var(--lmem-dim); }
-.lmem-kpi-val { font-size: 16px; font-weight: 750; font-variant-numeric: tabular-nums; color: var(--lmem-text); }
-.lmem-kpi-sub { font-size: 9px; color: var(--lmem-muted); }
-
-.lmem-card {
-  padding: 11px 12px;
-  border: 1px solid var(--lmem-line);
-  border-radius: var(--lmem-radius-lg);
-  background: var(--lmem-panel);
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.lmem-card-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-.lmem-section-title { font-size: 10px; font-weight: 750; letter-spacing: .09em; text-transform: uppercase; color: var(--lmem-muted); }
-
-.lmem-item {
-  padding: 9px 10px;
-  border: 1px solid var(--lmem-line);
-  border-radius: var(--lmem-radius);
-  background: var(--lmem-fill);
-  display: flex;
-  flex-direction: column;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 5px;
 }
-.lmem-item-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 8px;
+.lmem-cap {
+  display: grid;
+  grid-template-columns: 7px minmax(0, 1fr) auto;
+  gap: 6px;
+  align-items: center;
+  padding: 5px 8px;
+  border-radius: 7px;
+  background: var(--lmem-fill);
+  font-size: 10px;
 }
-.lmem-item-title { font-size: 12px; font-weight: 700; color: var(--lmem-text); }
-.lmem-item-body { font-size: 12px; color: var(--lmem-text); line-height: 1.5; white-space: pre-wrap; word-break: break-word; }
-.lmem-item-meta { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; font-size: 10px; color: var(--lmem-dim); }
+.lmem-cap-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--lmem-danger); }
+.lmem-cap.granted .lmem-cap-dot { background: var(--lmem-success); }
+.lmem-cap strong { font-size: 9px; color: var(--lmem-dim); text-transform: uppercase; }
 
-.lmem-epistemic-box {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  padding: 6px 8px;
-  border-radius: var(--lmem-radius-sm);
-  background: color-mix(in srgb, var(--lmem-accent) 6%, var(--lmem-panel));
-  border: 1px solid color-mix(in srgb, var(--lmem-accent) 22%, var(--lmem-line));
-  font-size: 11px;
+/* Forms, Controls & Switches */
+.lmem-form { display: flex; flex-direction: column; gap: 10px; }
+.lmem-field { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.lmem-field-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
+@container (max-width: 340px) {
+  .lmem-field-row { grid-template-columns: 1fr; }
 }
-.lmem-epistemic-row strong { color: var(--lmem-muted); font-size: 10px; text-transform: uppercase; letter-spacing: .04em; margin-right: 5px; }
+.lmem-label { font-size: 10px; font-weight: 700; letter-spacing: .04em; color: var(--lmem-muted); }
+.lmem-hint { font-size: 10.5px; color: var(--lmem-dim); line-height: 1.45; }
+.lmem-control-slot { width: 100%; min-width: 0; }
 
-.lmem-quote {
-  padding: 6px 9px;
-  border-left: 2px solid var(--lmem-accent);
-  background: var(--lmem-panel);
-  border-radius: 0 var(--lmem-radius-sm) var(--lmem-radius-sm) 0;
-  font-style: italic;
-  font-size: 12px;
-}
-
-.lmem-code {
-  padding: 9px 10px;
-  border-radius: var(--lmem-radius);
+.lmem-input, .lmem-select, .lmem-textarea {
+  appearance: none;
+  width: 100%;
+  border-radius: 8px;
   border: 1px solid var(--lmem-line);
-  background: var(--lmem-bg);
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 11px;
-  line-height: 1.45;
-  white-space: pre-wrap;
-  word-break: break-word;
-  max-height: 280px;
-  overflow-y: auto;
+  background: var(--lmem-fill);
+  color: var(--lmem-text);
+  font-size: 12px;
+  outline: none;
+  transition: border-color var(--lmem-transition), background var(--lmem-transition), box-shadow var(--lmem-transition);
 }
+.lmem-input, .lmem-select { min-height: 33px; padding: 6px 9px; }
+.lmem-textarea { padding: 8px 9px; line-height: 1.5; resize: vertical; }
+.lmem-input:hover, .lmem-select:hover, .lmem-textarea:hover { border-color: var(--lmem-line-hover); }
+.lmem-input:focus, .lmem-select:focus, .lmem-textarea:focus {
+  border-color: var(--lmem-accent);
+  background: var(--lmem-panel);
+  box-shadow: 0 0 0 3px var(--lmem-accent-muted);
+}
+.lmem-select option { background: var(--lmem-panel); color: var(--lmem-text); }
+
+.lmem-switch-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+  padding: 8px 0;
+  border-top: 1px solid var(--lmem-line);
+}
+.lmem-switch-row:first-of-type { border-top: 0; padding-top: 2px; }
+.lmem-switch-copy { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.lmem-switch-copy strong { font-size: 11.5px; font-weight: 650; }
+.lmem-switch-copy span { font-size: 10px; color: var(--lmem-muted); line-height: 1.4; }
+
+/* Custom toggle fallback when host mountSwitch is unavailable */
+.lmem-fallback-toggle { position: relative; display: inline-flex; cursor: pointer; }
+.lmem-fallback-toggle input { position: absolute; opacity: 0; pointer-events: none; }
+.lmem-fallback-track {
+  position: relative;
+  width: 34px;
+  height: 19px;
+  border: 1px solid var(--lmem-line-hover);
+  border-radius: 999px;
+  background: var(--lmem-fill);
+  transition: all var(--lmem-transition);
+}
+.lmem-fallback-track::after {
+  content: "";
+  position: absolute;
+  width: 13px;
+  height: 13px;
+  left: 2px;
+  top: 2px;
+  border-radius: 50%;
+  background: var(--lmem-muted);
+  transition: all var(--lmem-transition);
+}
+.lmem-fallback-toggle input:checked + .lmem-fallback-track { border-color: var(--lmem-accent); background: var(--lmem-accent); }
+.lmem-fallback-toggle input:checked + .lmem-fallback-track::after { left: 17px; background: var(--lmem-accent-fg); }
 
 .lmem-empty {
-  padding: 14px;
+  padding: 16px 12px;
   border: 1px dashed var(--lmem-line);
   border-radius: var(--lmem-radius);
   background: var(--lmem-fill);
   color: var(--lmem-dim);
   text-align: center;
   font-size: 11px;
+  line-height: 1.5;
 }
 
-.lmem-hero {
-  padding: 20px 16px;
-  border: 1px solid color-mix(in srgb, var(--lmem-accent) 28%, var(--lmem-line));
-  border-radius: var(--lmem-radius-lg);
-  background: linear-gradient(150deg, color-mix(in srgb, var(--lmem-accent) 9%, var(--lmem-panel)), var(--lmem-panel));
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  text-align: center;
-  gap: 10px;
+.lmem-toolbar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.lmem-provenance { font-size: 10px; color: var(--lmem-dim); }
+.lmem-provenance summary { cursor: pointer; user-select: none; }
+.lmem-provenance blockquote {
+  margin: 4px 0 0;
+  padding: 5px 8px;
+  border-left: 2px solid var(--lmem-line-hover);
+  color: var(--lmem-muted);
+  font-size: 10.5px;
 }
-.lmem-hero h2 { font-size: 17px; }
-.lmem-hero p { font-size: 12px; color: var(--lmem-muted); max-width: 360px; }
-.lmem-chip-row { display: flex; flex-wrap: wrap; gap: 5px; justify-content: center; }
 
-.lmem-form { display: flex; flex-direction: column; gap: 10px; }
-.lmem-field { display: flex; flex-direction: column; gap: 4px; }
-.lmem-field-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-.lmem-label { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--lmem-muted); }
-.lmem-hint { font-size: 10px; color: var(--lmem-dim); }
-.lmem-input, .lmem-select, .lmem-textarea {
-  width: 100%;
-  padding: 7px 9px;
-  border-radius: var(--lmem-radius-sm);
-  border: 1px solid var(--lmem-line);
-  background: var(--lmem-bg);
-  color: var(--lmem-text);
-  font-size: 12px;
-}
-.lmem-input:focus, .lmem-select:focus, .lmem-textarea:focus {
-  outline: none;
-  border-color: var(--lmem-accent);
-}
-.lmem-toggle {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 7px 9px;
-  border: 1px solid var(--lmem-line);
-  border-radius: var(--lmem-radius-sm);
-  background: var(--lmem-fill);
-  cursor: pointer;
-}
-.lmem-toggle-copy { display: flex; flex-direction: column; gap: 1px; }
-.lmem-toggle-copy strong { font-size: 12px; font-weight: 650; }
-.lmem-toggle-copy span { font-size: 10px; color: var(--lmem-dim); }
-
-.lmem-toolbar {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
+@media (prefers-reduced-motion: reduce) {
+  .lmem-root *, .lmem-root *::before, .lmem-root *::after {
+    animation-duration: .01ms !important;
+    transition-duration: .01ms !important;
+  }
 }
 `;
 
 // src/frontend.ts
-var LEDGER_ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21.5z"/><path d="M4 5.5v16"/><path d="M8.5 7.5h7"/><path d="M8.5 11.5h7"/><path d="M8.5 15.5h4.5"/></svg>`;
+var BRAND_ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21.5z"/><path d="M4 5.5v16"/><path d="M8.5 7.5h7"/><path d="M8.5 11.5h7"/><path d="M8.5 15.5h4.5"/></svg>`;
+var ICONS = {
+  chronicle: `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"><path d="M3 2.5h9a1.5 1.5 0 0 1 1.5 1.5v9.5H4.5A1.5 1.5 0 0 0 3 15V2.5z"/><path d="M6 5.5h4.5M6 8.5h4.5M6 11.2h2.8"/></svg>`,
+  ledger: `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"><rect x="2.2" y="2.2" width="11.6" height="11.6" rx="2"/><path d="M5.5 6h5M5.5 8.8h5M5.5 11.5h3"/></svg>`,
+  preview: `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"><path d="M1.6 8s2.3-3.8 6.4-3.8S14.4 8 14.4 8s-2.3 3.8-6.4 3.8S1.6 8 1.6 8z"/><circle cx="8" cy="8" r="1.7"/></svg>`,
+  health: `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"><path d="M1.8 8.5h2.7l1.5-4.2 2.4 7.4 1.6-3.2h4.2"/></svg>`,
+  settings: `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"><path d="M2 4h3M8 4h6M2 12h6M11 12h3"/><circle cx="6.5" cy="4" r="1.5"/><circle cx="9.5" cy="12" r="1.5"/></svg>`,
+  sync: `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9"/><path d="M13.5 2.5v3h-3"/></svg>`,
+  pause: `<svg viewBox="0 0 16 16" fill="currentColor"><rect x="4" y="3" width="2.6" height="10" rx=".8"/><rect x="9.4" y="3" width="2.6" height="10" rx=".8"/></svg>`,
+  play: `<svg viewBox="0 0 16 16" fill="currentColor"><path d="M4.2 2.9v10.2c0 .8.9 1.2 1.5.8l7-5.1a1 1 0 0 0 0-1.6l-7-5.1c-.6-.4-1.5 0-1.5.8z"/></svg>`,
+  plus: `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M8 3v10M3 8h10"/></svg>`,
+  edit: `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11.8V14h2.2L13 6.2 9.8 3 2 10.8z"/><path d="M8.8 4l3.2 3.2"/></svg>`,
+  pin: `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"><path d="M5 2.5h6M6 2.5v4L4.5 8v1h7V8L10 6.5v-4M8 9v4.5"/></svg>`,
+  lock: `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="10" height="7" rx="1.4"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/></svg>`,
+  check: `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M3.2 8.4l3.1 3.1 6.5-6.8"/></svg>`,
+  trash: `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4.5h10M6 2.5h4l.5 2H5.5l.5-2zM4.5 4.5l.6 9h5.8l.6-9M6.7 7v4M9.3 7v4"/></svg>`,
+  chevron: `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 6.5L8 9.5l3-3"/></svg>`,
+  search: `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="7.2" cy="7.2" r="4.5"/><path d="M10.8 10.8l3 3"/></svg>`,
+  shield: `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"><path d="M8 1.8l5 2v4.3c0 3-2.1 5.3-5 6.2-2.9-.9-5-3.2-5-6.2V3.8l5-2z"/></svg>`,
+  spark: `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M8 1.8c.3 2.5 1.7 3.9 4.2 4.2C9.7 6.3 8.3 7.7 8 10.2 7.7 7.7 6.3 6.3 3.8 6 6.3 5.7 7.7 4.3 8 1.8z"/></svg>`,
+  copy: `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"><rect x="5.5" y="5.5" width="8" height="8" rx="1.4"/><path d="M10.5 5.5V3.9A1.4 1.4 0 0 0 9.1 2.5H3.9A1.4 1.4 0 0 0 2.5 3.9v5.2a1.4 1.4 0 0 0 1.4 1.4h1.6"/></svg>`,
+  download: `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.5v7.5M5 7.5l3 3 3-3M2.5 12.5h11"/></svg>`,
+  upload: `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 10V2.5M5 5.5l3-3 3 3M2.5 12.5h11"/></svg>`,
+  book: `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 3.2A1.7 1.7 0 0 1 4.2 1.5h9.3v11H4.2a1.7 1.7 0 0 0-1.7 1.7v-11z"/><path d="M2.5 12.5v1.7A1.3 1.3 0 0 0 3.8 15.5h9.7"/></svg>`,
+  layers: `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.2l5.8 3-5.8 3-5.8-3 5.8-3z"/><path d="M2.2 8.2L8 11.2l5.8-3M2.2 11.2L8 14.2l5.8-3"/></svg>`,
+  zap: `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 1.8L3.4 9h4.2L7 14.2 12.6 7H8.4L9 1.8z"/></svg>`
+};
 function el(tag, className, text) {
   const node = document.createElement(tag);
   if (className) node.className = className;
   if (text !== void 0) node.textContent = text;
   return node;
 }
-function btn(label, onClick, variant = "default", small = false) {
+function icon(name, small = false) {
+  const span = el("span", small ? "lmem-icon lmem-icon-sm" : "lmem-icon");
+  span.setAttribute("aria-hidden", "true");
+  span.innerHTML = ICONS[name] ?? "";
+  return span;
+}
+function iconBtn(iconName, label, onClick, extraClass = "") {
+  const button = el("button", `lmem-icon-btn ${extraClass}`.trim());
+  button.type = "button";
+  button.title = label;
+  button.setAttribute("aria-label", label);
+  button.append(icon(iconName, extraClass.includes("lmem-icon-btn-xs")));
+  button.addEventListener("click", (e) => {
+    e.stopPropagation();
+    onClick(e);
+  });
+  return button;
+}
+function btn(label, onClick, variant = "default", options) {
   const classes = ["lmem-btn"];
   if (variant !== "default") classes.push(`lmem-btn-${variant}`);
-  if (small) classes.push("lmem-btn-sm");
-  const button = el("button", classes.join(" "), label);
+  if (options?.small) classes.push("lmem-btn-sm");
+  const button = el("button", classes.join(" "));
   button.type = "button";
+  if (options?.disabled) button.disabled = true;
+  if (options?.icon) button.append(icon(options.icon, true));
+  button.append(document.createTextNode(label));
   button.addEventListener("click", onClick);
   return button;
 }
 function pill(text, tone = "default") {
-  return el("span", tone === "default" ? "lmem-pill" : `lmem-pill lmem-pilmem-${tone}`, text);
+  return el("span", tone === "default" ? "lmem-pill" : `lmem-pill lmem-pill-${tone}`, text);
+}
+function initials(name) {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return "?";
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
 }
 function safeActiveChat(ctx) {
   try {
@@ -545,6 +1027,14 @@ function downloadJson(filename, data) {
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1e3);
 }
+async function copyToClipboard(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    return false;
+  }
+}
 function setup(ctx) {
   ctx.deferReady();
   const cleanups = [];
@@ -558,7 +1048,7 @@ function setup(ctx) {
     description: "Cache-native, event-sourced long-term memory, delta chapters, verbatim anchors, and epistemic secrets",
     keywords: ["memory", "ledger", "chronicle", "chapters", "arcs", "volumes", "secrets", "anchors", "cache"],
     guide: LUMI_MEMORY_GUIDE,
-    iconSvg: LEDGER_ICON
+    iconSvg: BRAND_ICON
   });
   cleanups.push(() => drawer.destroy());
   const root = el("div", "lmem-root lmem-drawer");
@@ -573,10 +1063,40 @@ function setup(ctx) {
   let noticeTimer = null;
   let previewData = null;
   let settingsDraft = null;
-  let settingsDirty = false;
+  let saveStatus = "saved";
+  let autoSaveTimer = null;
   let testResult = null;
+  let ledgerListHost = null;
+  const openChronicleIds = /* @__PURE__ */ new Set();
+  const mountedComponents = /* @__PURE__ */ new Set();
+  let pendingMounts = [];
   const pendingRequests = /* @__PURE__ */ new Map();
   const openModals = /* @__PURE__ */ new Set();
+  function destroyMountedComponents() {
+    for (const handle of mountedComponents) {
+      try {
+        handle.destroy();
+      } catch {
+      }
+    }
+    mountedComponents.clear();
+    pendingMounts = [];
+  }
+  function queueMount(factory, fallback) {
+    pendingMounts.push(() => {
+      try {
+        const handle = factory();
+        mountedComponents.add(handle);
+      } catch {
+        fallback();
+      }
+    });
+  }
+  function flushMounts() {
+    const queue = pendingMounts;
+    pendingMounts = [];
+    for (const fn of queue) fn();
+  }
   function activeConnectionId() {
     try {
       return connectionsApi?.getActive().activeProfileId ?? null;
@@ -610,6 +1130,18 @@ function setup(ctx) {
     }, 5500);
     render();
   }
+  function updateBadge() {
+    const tl = state?.timeline;
+    if (!tl || !tl.active) {
+      drawer.setBadge(null);
+      return;
+    }
+    if (tl.health === "error") drawer.setBadge("!");
+    else if (state?.busy.working) drawer.setBadge("\u2022\u2022\u2022");
+    else if (tl.paused) drawer.setBadge("\u2161");
+    else if (tl.pendingMessageCount > 0) drawer.setBadge(String(tl.pendingMessageCount));
+    else drawer.setBadge(null);
+  }
   function syncContext() {
     const active = safeActiveChat(ctx);
     send({
@@ -619,13 +1151,61 @@ function setup(ctx) {
       activeConnectionId: activeConnectionId()
     });
   }
+  async function persistDraftSettings(showToast = false) {
+    if (!settingsDraft) return;
+    if (autoSaveTimer) {
+      clearTimeout(autoSaveTimer);
+      autoSaveTimer = null;
+    }
+    saveStatus = "saving";
+    updateSavePill();
+    try {
+      const res = await request({
+        type: "save_settings",
+        requestId: createReqId(),
+        chatId: state?.activeChatId ?? null,
+        patch: { ...settingsDraft }
+      });
+      settingsDraft = { ...res.settings };
+      saveStatus = "saved";
+      updateSavePill();
+      if (showToast) showNotice("success", "LumiMemory settings saved.");
+    } catch (err) {
+      saveStatus = "error";
+      updateSavePill();
+      showNotice("error", err instanceof Error ? err.message : String(err));
+    }
+  }
+  let saveStatusNode = null;
+  function updateSavePill() {
+    if (!saveStatusNode) return;
+    if (saveStatus === "saving") {
+      saveStatusNode.className = "lmem-pill lmem-pill-accent";
+      saveStatusNode.textContent = "Saving\u2026";
+    } else if (saveStatus === "dirty") {
+      saveStatusNode.className = "lmem-pill lmem-pill-warn";
+      saveStatusNode.textContent = "Unsaved changes";
+    } else if (saveStatus === "error") {
+      saveStatusNode.className = "lmem-pill lmem-pill-danger";
+      saveStatusNode.textContent = "Save failed";
+    } else {
+      saveStatusNode.className = "lmem-pill lmem-pill-good";
+      saveStatusNode.textContent = "All changes saved";
+    }
+  }
+  function scheduleAutoSave() {
+    saveStatus = "dirty";
+    updateSavePill();
+    if (autoSaveTimer) clearTimeout(autoSaveTimer);
+    autoSaveTimer = setTimeout(() => {
+      autoSaveTimer = null;
+      void persistDraftSettings(false);
+    }, 500);
+  }
   function openModal(title, build) {
     const content = el("div", "lmem-root lmem-form");
-    const modal = ctx.ui.showModal({
-      title,
-      width: 480,
-      maxHeight: 580
-    });
+    content.style.padding = "4px 2px";
+    const modal = ctx.ui.showModal({ title, width: 490, maxHeight: 600 });
     modal.root.appendChild(content);
     openModals.add(modal);
     const close = () => {
@@ -633,6 +1213,72 @@ function setup(ctx) {
       modal.dismiss();
     };
     build(content, close);
+  }
+  function renderSwitchControl(label, desc, checked, onChange) {
+    const row = el("div", "lmem-switch-row");
+    const copy = el("div", "lmem-switch-copy");
+    copy.append(el("strong", void 0, label), el("span", void 0, desc));
+    const slot = el("div");
+    const fallback = () => {
+      slot.innerHTML = "";
+      const wrap = el("label", "lmem-fallback-toggle");
+      const cb = el("input");
+      cb.type = "checkbox";
+      cb.checked = checked;
+      cb.setAttribute("aria-label", label);
+      cb.addEventListener("change", () => onChange(cb.checked));
+      wrap.append(cb, el("span", "lmem-fallback-track"));
+      slot.append(wrap);
+    };
+    if (typeof ctx.components?.mountSwitch === "function") {
+      queueMount(
+        () => ctx.components.mountSwitch(slot, { checked, size: "md", ariaLabel: label, onChange }),
+        fallback
+      );
+    } else {
+      fallback();
+    }
+    row.append(copy, slot);
+    return row;
+  }
+  function renderNumberField(label, value, min, max, step, integer, onChange, hint) {
+    const field = el("div", "lmem-field");
+    field.append(el("label", "lmem-label", label));
+    const slot = el("div", "lmem-control-slot");
+    const fallback = () => {
+      slot.innerHTML = "";
+      const inp = el("input", "lmem-input");
+      inp.type = "number";
+      inp.min = String(min);
+      inp.max = String(max);
+      inp.step = String(step);
+      inp.value = String(value);
+      inp.addEventListener("input", () => {
+        const parsed = Number(inp.value);
+        if (Number.isFinite(parsed)) onChange(parsed);
+      });
+      slot.append(inp);
+    };
+    if (typeof ctx.components?.mountNumberStepper === "function") {
+      queueMount(
+        () => ctx.components.mountNumberStepper(slot, {
+          value,
+          min,
+          max,
+          step,
+          integer,
+          onChange: (next) => {
+            if (next !== null && Number.isFinite(next)) onChange(next);
+          }
+        }),
+        fallback
+      );
+    } else {
+      fallback();
+    }
+    field.append(slot);
+    if (hint) field.append(el("div", "lmem-hint", hint));
+    return field;
   }
   function openSceneModal() {
     const tl = state?.timeline;
@@ -656,11 +1302,13 @@ function setup(ctx) {
       body.append(
         wrap("Location", locIn),
         wrap("Time / Date Cue", timeIn),
-        wrap("Present Cast (comma-separated)", castIn, "Used for epistemic secret isolation & 1-hop entity recall."),
+        wrap("Present Cast (comma-separated)", castIn, "Drives epistemic secret isolation and 1-hop entity recall."),
         wrap("Atmosphere / Mood", moodIn)
       );
       const row = el("div", "lmem-toolbar");
+      row.style.justifyContent = "flex-end";
       row.append(
+        btn("Cancel", close, "quiet"),
         btn(
           "Save Scene",
           () => {
@@ -674,9 +1322,9 @@ function setup(ctx) {
             });
             close();
           },
-          "primary"
-        ),
-        btn("Cancel", close, "quiet")
+          "primary",
+          { icon: "check" }
+        )
       );
       body.append(row);
     });
@@ -750,7 +1398,7 @@ function setup(ctx) {
         fields.falseBeliefs = fbIn;
         body.append(
           wrap("Secret Summary", sumIn),
-          wrap("Known By (comma-separated)", knownIn, "In strict epistemic mode, secret is only injected when a knower is present."),
+          wrap("Known By (comma-separated)", knownIn, "In strict epistemic mode, only injected when a knower is present."),
           wrap("Concealed From (comma-separated)", hiddenIn),
           wrap("False Beliefs (Actor: Belief per line)", fbIn)
         );
@@ -769,7 +1417,7 @@ function setup(ctx) {
         fields.stance = stanceIn;
         fields.summary = sumIn;
         body.append(wrap("From", fromIn), wrap("To", toIn), wrap("Stance (e.g. wary ally, estranged)", stanceIn), wrap("Summary", sumIn));
-      } else if (kind === "anchor") {
+      } else {
         const kindSel = el("select", "lmem-select");
         for (const k of ["vow", "nickname", "injury", "item", "hook", "quote"]) {
           const opt = el("option", void 0, k);
@@ -790,13 +1438,15 @@ function setup(ctx) {
         fields.entities = entIn;
         body.append(
           wrap("Anchor Type", kindSel),
-          wrap("Exact Verbatim Detail / Quote", quoteIn, "Never re-summarized across Chapter \u2192 Arc rollups."),
+          wrap("Exact Verbatim Detail / Quote", quoteIn, "Preserved verbatim across Chapter \u2192 Arc \u2192 Volume rollups."),
           wrap("Context Note", noteIn),
           wrap("Entities (comma-separated)", entIn)
         );
       }
       const row = el("div", "lmem-toolbar");
+      row.style.justifyContent = "flex-end";
       row.append(
+        btn("Cancel", close, "quiet"),
         btn(
           "Save",
           () => {
@@ -824,7 +1474,7 @@ function setup(ctx) {
               data.to = fields.to.value.trim();
               data.stance = fields.stance.value.trim();
               data.summary = fields.summary.value.trim();
-            } else if (kind === "anchor") {
+            } else {
               data.kind = fields.kind.value;
               data.quote = fields.quote.value.trim();
               data.note = fields.note.value.trim();
@@ -833,9 +1483,9 @@ function setup(ctx) {
             send({ type: "upsert_item", chatId: tl.chatId, itemKind: kind, itemId, data });
             close();
           },
-          "primary"
-        ),
-        btn("Cancel", close, "quiet")
+          "primary",
+          { icon: "check" }
+        )
       );
       body.append(row);
     });
@@ -849,20 +1499,26 @@ function setup(ctx) {
       const sumIn = el("textarea", "lmem-textarea");
       sumIn.rows = 6;
       sumIn.value = chapter.deltaSummary;
-      const lockCheck = el("input");
-      lockCheck.type = "checkbox";
-      lockCheck.checked = chapter.locked;
-      const lockRow = el("label", "lmem-toggle");
-      const copy = el("div", "lmem-toggle-copy");
-      copy.append(el("strong", void 0, "Lock Chapter"), el("span", void 0, "Prevents automatic pruning or rebuild overwrites."));
-      lockRow.append(copy, lockCheck);
+      let locked = chapter.locked;
       const f1 = el("div", "lmem-field");
       f1.append(el("label", "lmem-label", "Title"), titleIn);
       const f2 = el("div", "lmem-field");
       f2.append(el("label", "lmem-label", "Delta Summary"), sumIn);
-      body.append(f1, f2, lockRow);
+      const lockWrap = el("label", "lmem-switch-row");
+      const copy = el("div", "lmem-switch-copy");
+      copy.append(el("strong", void 0, "Lock Chapter"), el("span", void 0, "Protects this chapter from automatic pruning or rebuilds."));
+      const toggle = el("span", "lmem-fallback-toggle");
+      const cb = el("input");
+      cb.type = "checkbox";
+      cb.checked = locked;
+      cb.addEventListener("change", () => locked = cb.checked);
+      toggle.append(cb, el("span", "lmem-fallback-track"));
+      lockWrap.append(copy, toggle);
+      body.append(f1, f2, lockWrap);
       const row = el("div", "lmem-toolbar");
+      row.style.justifyContent = "flex-end";
       row.append(
+        btn("Cancel", close, "quiet"),
         btn(
           "Save Chapter",
           () => {
@@ -872,13 +1528,13 @@ function setup(ctx) {
               chapterId: chapter.id,
               title: titleIn.value,
               deltaSummary: sumIn.value,
-              locked: lockCheck.checked
+              locked
             });
             close();
           },
-          "primary"
-        ),
-        btn("Cancel", close, "quiet")
+          "primary",
+          { icon: "check" }
+        )
       );
       body.append(row);
     });
@@ -892,20 +1548,26 @@ function setup(ctx) {
       const sumIn = el("textarea", "lmem-textarea");
       sumIn.rows = 7;
       sumIn.value = arc.summary;
-      const lockCheck = el("input");
-      lockCheck.type = "checkbox";
-      lockCheck.checked = arc.locked;
-      const lockRow = el("label", "lmem-toggle");
-      const copy = el("div", "lmem-toggle-copy");
-      copy.append(el("strong", void 0, "Lock Arc"), el("span", void 0, "Keep this arc fixed across rebuilds."));
-      lockRow.append(copy, lockCheck);
+      let locked = arc.locked;
       const f1 = el("div", "lmem-field");
       f1.append(el("label", "lmem-label", "Title"), titleIn);
       const f2 = el("div", "lmem-field");
       f2.append(el("label", "lmem-label", "Arc Summary"), sumIn);
-      body.append(f1, f2, lockRow);
+      const lockWrap = el("label", "lmem-switch-row");
+      const copy = el("div", "lmem-switch-copy");
+      copy.append(el("strong", void 0, "Lock Arc"), el("span", void 0, "Keep this arc fixed across rebuilds."));
+      const toggle = el("span", "lmem-fallback-toggle");
+      const cb = el("input");
+      cb.type = "checkbox";
+      cb.checked = locked;
+      cb.addEventListener("change", () => locked = cb.checked);
+      toggle.append(cb, el("span", "lmem-fallback-track"));
+      lockWrap.append(copy, toggle);
+      body.append(f1, f2, lockWrap);
       const row = el("div", "lmem-toolbar");
+      row.style.justifyContent = "flex-end";
       row.append(
+        btn("Cancel", close, "quiet"),
         btn(
           "Save Arc",
           () => {
@@ -915,76 +1577,73 @@ function setup(ctx) {
               arcId: arc.id,
               title: titleIn.value,
               summary: sumIn.value,
-              locked: lockCheck.checked
+              locked
             });
             close();
           },
-          "primary"
-        ),
-        btn("Cancel", close, "quiet")
+          "primary",
+          { icon: "check" }
+        )
       );
       body.append(row);
     });
   }
   function renderHeader() {
-    const header = el("div", "lmem-header");
+    const header = el("header", "lmem-header");
     const mark = el("div", "lmem-mark");
-    mark.innerHTML = LEDGER_ICON;
-    const copy = el("div");
+    mark.innerHTML = BRAND_ICON;
+    const copy = el("div", "lmem-brand-copy");
     const row = el("div", "lmem-title-row");
     row.append(el("span", "lmem-eyebrow", "LumiMemory"));
     const tl = state?.timeline;
-    if (state?.busy.working) {
-      row.append(pill("Working", "accent"));
-    } else if (tl?.health === "ready") {
-      row.append(pill("Ready", "good"));
-    } else if (tl?.health === "paused") {
-      row.append(pill("Paused", "warn"));
-    } else if (tl?.health === "waiting") {
-      row.append(pill(`${tl.pendingMessageCount} Pending`, "warn"));
-    } else if (tl?.health === "error") {
-      row.append(pill("Error", "danger"));
-    } else {
-      row.append(pill("Inactive"));
-    }
-    copy.append(row);
+    if (state?.busy.working) row.append(pill("Working", "accent"));
+    else if (tl?.health === "ready") row.append(pill("Ready", "good"));
+    else if (tl?.health === "paused") row.append(pill("Paused", "warn"));
+    else if (tl?.health === "waiting") row.append(pill(`${tl.pendingMessageCount} Pending`, "warn"));
+    else if (tl?.health === "error") row.append(pill("Error", "danger"));
+    else row.append(pill("Inactive"));
     copy.append(
+      row,
       el(
         "div",
         "lmem-subtitle",
-        state?.busy.phase ?? (tl?.active ? `Rev ${tl.revision} \xB7 Cache-Native Chronicle` : "Event-Sourced Memory Engine")
+        tl?.active ? `Rev ${tl.revision} \xB7 ${tl.updateMode} \xB7 ${(tl.volumes ?? []).length}V ${tl.arcs.length}A ${tl.chapters.length}C` : "Cache-native event-sourced memory"
       )
     );
-    const actions = el("div", "lmem-actions");
+    const actions = el("div", "lmem-tool-group");
     if (tl?.active) {
       actions.append(
-        btn(tl.paused ? "Resume" : "Pause", () => send({ type: "pause", chatId: tl.chatId, paused: !tl.paused }), "quiet", true),
-        btn("Sync", () => send({ type: "sync_now", chatId: tl.chatId }), "primary", true)
+        iconBtn(
+          tl.paused ? "play" : "pause",
+          tl.paused ? "Resume LumiMemory" : "Pause LumiMemory",
+          () => send({ type: "pause", chatId: tl.chatId, paused: !tl.paused }),
+          tl.paused ? "active" : ""
+        ),
+        iconBtn("sync", "Sync & reconcile now", () => send({ type: "sync_now", chatId: tl.chatId }), "primary")
       );
     } else {
-      actions.append(btn("Refresh", syncContext, "quiet", true));
+      actions.append(iconBtn("sync", "Refresh state", syncContext));
     }
     header.append(mark, copy, actions);
     return header;
   }
   function renderActivationHero() {
-    const hero = el("div", "lmem-hero");
+    const hero = el("section", "lmem-hero");
+    const visual = el("div", "lmem-hero-visual");
+    const emblem = el("div", "lmem-hero-emblem");
+    emblem.innerHTML = BRAND_ICON;
+    visual.append(el("span", "lmem-hero-ring"), el("span", "lmem-hero-ring inner"), emblem);
     hero.append(
-      el("h2", void 0, "Activate LumiMemory on This Chat"),
+      visual,
+      el("h2", void 0, "Activate LumiMemory"),
       el(
         "p",
         void 0,
-        "Non-destructive, splice-in-place delta chapters & arcs in the cached prefix, paired with an event-sourced late-tail ledger for facts, threads, verbatim anchors, and epistemic secrets."
+        "Non-destructive, cache-native memory: splice immutable Chapters, Arcs & Volumes in the prefix while injecting scene-scoped facts, verbatim anchors, and epistemic secrets at the late tail."
       )
     );
     const chips = el("div", "lmem-chip-row");
-    for (const label of [
-      "Two-Zone KV Cache",
-      "Event-Sourced Reducer",
-      "Verbatim Anchors",
-      "Epistemic Secrets",
-      "Hash-Pinned Forks"
-    ]) {
+    for (const label of ["Two-Zone KV Cache", "Event-Sourced", "Verbatim Anchors", "Epistemic Secrets", "Swipe & Fork Safe"]) {
       chips.append(pill(label, "accent"));
     }
     hero.append(chips);
@@ -998,163 +1657,353 @@ function setup(ctx) {
       for (const m of missing) warn.append(pill(`Missing: ${m}`, "danger"));
       hero.append(warn);
     }
+    const ctaRow = el("div", "lmem-toolbar");
     if (state?.activeChatId) {
-      hero.append(
+      ctaRow.append(
         btn(
           "Activate on This Chat",
           () => {
             if (state?.activeChatId) send({ type: "activate", chatId: state.activeChatId });
           },
-          "primary"
+          "primary",
+          { icon: "spark" }
         )
       );
     } else {
       hero.append(el("div", "lmem-hint", "Open any chat to activate LumiMemory."));
     }
+    ctaRow.append(btn("Configure Sidecar", () => {
+      activeTab = "settings";
+      render();
+    }, "quiet", { icon: "settings" }));
+    hero.append(ctaRow);
     return hero;
   }
   function renderChronicleView() {
-    const view = el("div", "lmem-form");
+    const view = el("div", "lmem-view");
     const tl = state?.timeline;
     if (!tl) return view;
     const activeAnchors = Object.values(tl.reduced.anchors).filter((a) => a.status === "active");
     const openThreads = Object.values(tl.reduced.threads).filter((t) => t.status === "open");
     const lastTurn = tl.cache.lastTurn;
     const kpis = el("div", "lmem-kpi-grid");
-    const makeKpi = (label, value, sub) => {
+    const makeKpi = (label, value, sub, tone = "", meterRatio) => {
       const box = el("div", "lmem-kpi");
-      box.append(el("div", "lmem-kpi-label", label), el("div", "lmem-kpi-val", value), el("div", "lmem-kpi-sub", sub));
+      box.append(el("div", "lmem-kpi-label", label), el("div", `lmem-kpi-val ${tone}`.trim(), value), el("div", "lmem-kpi-sub", sub));
+      if (meterRatio !== void 0) {
+        const meter = el("div", "lmem-meter");
+        const fill = el("div", `lmem-meter-fill ${tone}`.trim());
+        fill.style.width = pct(meterRatio);
+        meter.append(fill);
+        box.append(meter);
+      }
       return box;
     };
     kpis.append(
-      makeKpi("KV Cache Hit", tl.cache.totalTurns > 1 ? pct(tl.cache.hitRate) : "\u2014", `${tl.cache.cacheHits}/${Math.max(0, tl.cache.totalTurns - 1)} turns`),
-      makeKpi("Compression", lastTurn ? pct(lastTurn.compressionRatio) : "\u2014", lastTurn ? `${lastTurn.compiledChronicleTokens + lastTurn.dynamicRecallTokens}t` : "No turns yet"),
+      makeKpi(
+        "KV Cache",
+        tl.cache.totalTurns > 1 ? pct(tl.cache.hitRate) : "\u2014",
+        `${tl.cache.cacheHits}/${Math.max(0, tl.cache.totalTurns - 1)} turns`,
+        tl.cache.hitRate >= 0.7 ? "good" : "",
+        tl.cache.totalTurns > 1 ? tl.cache.hitRate : 0
+      ),
+      makeKpi(
+        "Saved",
+        lastTurn ? pct(lastTurn.compressionRatio) : "\u2014",
+        lastTurn ? `${lastTurn.compiledChronicleTokens + lastTurn.dynamicRecallTokens}t active` : "Awaiting turn",
+        "accent",
+        lastTurn ? lastTurn.compressionRatio : 0
+      ),
       makeKpi("Anchors", String(activeAnchors.length), `${openThreads.length} open threads`),
       makeKpi("Pending", String(tl.pendingMessageCount), `${(tl.volumes ?? []).length}V \xB7 ${tl.arcs.length}A \xB7 ${tl.chapters.length}C`)
     );
     view.append(kpis);
     const sceneCard = el("div", "lmem-card");
     const sceneHead = el("div", "lmem-card-head");
-    sceneHead.append(el("span", "lmem-section-title", "Active Scene"), btn("Edit Scene", openSceneModal, "quiet", true));
+    const sceneTitle = el("span", "lmem-section-title");
+    sceneTitle.append(icon("spark", true), document.createTextNode("Active Scene"));
+    sceneHead.append(sceneTitle, iconBtn("edit", "Edit active scene", openSceneModal, "lmem-icon-btn-xs"));
     sceneCard.append(sceneHead);
     const sc = tl.reduced.scene;
     if (sc.location || sc.timeCue || sc.presentCast.length > 0 || sc.mood) {
       const meta = el("div", "lmem-item-meta");
-      if (sc.location) meta.append(pill(`\u{1F4CD} ${sc.location}`));
-      if (sc.timeCue) meta.append(pill(`\u{1F552} ${sc.timeCue}`));
+      if (sc.location) meta.append(pill(sc.location));
+      if (sc.timeCue) meta.append(pill(sc.timeCue));
       if (sc.mood) meta.append(pill(sc.mood, "accent"));
-      sceneCard.append(meta);
+      if (meta.childElementCount > 0) sceneCard.append(meta);
       if (sc.presentCast.length > 0) {
-        sceneCard.append(el("div", "lmem-item-body", `Present: ${sc.presentCast.join(", ")}`));
+        const rail = el("div", "lmem-cast-rail");
+        for (const actor of sc.presentCast) {
+          const chip = el("span", "lmem-cast-chip");
+          chip.append(el("span", "lmem-cast-avatar", initials(actor)), document.createTextNode(actor));
+          rail.append(chip);
+        }
+        sceneCard.append(rail);
       }
     } else {
-      sceneCard.append(el("div", "lmem-hint", "Scene updates automatically as messages are analyzed, or click Edit Scene."));
+      sceneCard.append(el("div", "lmem-hint", "Scene location, time cue, and present cast populate automatically after analysis\u2014or click edit to set manually."));
     }
     view.append(sceneCard);
     const anchorCard = el("div", "lmem-card");
     const anchorHead = el("div", "lmem-card-head");
-    anchorHead.append(
-      el("span", "lmem-section-title", `Verbatim Anchors (${activeAnchors.length})`),
-      btn("+ Anchor", () => openItemModal("anchor"), "quiet", true)
-    );
+    const anchorTitle = el("span", "lmem-section-title");
+    anchorTitle.append(icon("pin", true), document.createTextNode(`Verbatim Anchors (${activeAnchors.length})`));
+    anchorHead.append(anchorTitle, btn("Add Anchor", () => openItemModal("anchor"), "quiet", { small: true, icon: "plus" }));
     anchorCard.append(anchorHead);
     if (activeAnchors.length === 0) {
-      anchorCard.append(el("div", "lmem-empty", "No active verbatim anchors yet. Exact vows, nicknames, injuries, and items are preserved untouched across Arc rollups."));
+      anchorCard.append(el("div", "lmem-empty", "No active verbatim anchors yet. Exact vows, nicknames, injuries, and items are preserved verbatim across Arc & Volume rollups."));
     } else {
       for (const anchor of activeAnchors) {
-        const box = el("div", "lmem-item");
-        const head = el("div", "lmem-item-head");
-        const left = el("div", "lmem-item-meta");
-        left.append(pill(anchor.kind, "accent"));
-        if (anchor.pinned) left.append(pill("Pinned", "good"));
-        if (anchor.entities.length > 0) left.append(el("span", void 0, anchor.entities.join(", ")));
-        const right = el("div", "lmem-actions");
-        right.append(
-          btn(anchor.pinned ? "Unpin" : "Pin", () => send({ type: "toggle_item_flag", chatId: tl.chatId, itemKind: "anchor", itemId: anchor.id, field: "pinned" }), "quiet", true),
-          btn("Resolve", () => send({ type: "set_item_status", chatId: tl.chatId, itemKind: "anchor", itemId: anchor.id, status: "resolved" }), "quiet", true),
-          btn("Edit", () => openItemModal("anchor", anchor, anchor.id), "quiet", true)
+        const box = el("div", `lmem-item ${anchor.pinned ? "pinned" : ""} ${anchor.locked ? "locked" : ""}`.trim());
+        const main = el("div", "lmem-item-main");
+        const meta = el("div", "lmem-item-meta");
+        meta.append(el("span", "lmem-mini-badge accent", anchor.kind));
+        if (anchor.pinned) meta.append(el("span", "lmem-mini-badge good", "pinned"));
+        if (anchor.entities.length > 0) meta.append(el("span", void 0, anchor.entities.join(" \xB7 ")));
+        main.append(meta, el("div", "lmem-quote", `"${anchor.quote}"`));
+        if (anchor.note) main.append(el("div", "lmem-hint", anchor.note));
+        const rail = el("div", "lmem-item-rail");
+        rail.append(
+          iconBtn("pin", anchor.pinned ? "Unpin anchor" : "Pin anchor", () => send({ type: "toggle_item_flag", chatId: tl.chatId, itemKind: "anchor", itemId: anchor.id, field: "pinned" }), `lmem-icon-btn-xs ${anchor.pinned ? "active" : ""}`),
+          iconBtn("check", "Mark anchor resolved", () => send({ type: "set_item_status", chatId: tl.chatId, itemKind: "anchor", itemId: anchor.id, status: "resolved" }), "lmem-icon-btn-xs good"),
+          iconBtn("edit", "Edit anchor", () => openItemModal("anchor", anchor, anchor.id), "lmem-icon-btn-xs")
         );
-        head.append(left, right);
-        box.append(head, el("div", "lmem-quote", `"${anchor.quote}"`));
-        if (anchor.note) box.append(el("div", "lmem-hint", anchor.note));
+        box.append(main, rail);
         anchorCard.append(box);
       }
     }
     view.append(anchorCard);
     const chronCard = el("div", "lmem-card");
     const chronHead = el("div", "lmem-card-head");
-    chronHead.append(el("span", "lmem-section-title", "Chronicle (Zone A \u2014 Cached Prefix)"));
-    const chronBtns = el("div", "lmem-actions");
+    const chronTitle = el("span", "lmem-section-title");
+    chronTitle.append(icon("layers", true), document.createTextNode("Chronicle (Zone A Prefix)"));
+    const chronBtns = el("div", "lmem-toolbar");
     chronBtns.append(
-      btn("Seal Chapter", () => send({ type: "seal_chapter_now", chatId: tl.chatId }), "default", true),
-      btn("Consolidate Arc", () => send({ type: "consolidate_arc_now", chatId: tl.chatId }), "default", true)
+      btn("Seal Chapter", () => send({ type: "seal_chapter_now", chatId: tl.chatId }), "default", { small: true, icon: "book" }),
+      btn("Roll Up Arc", () => send({ type: "consolidate_arc_now", chatId: tl.chatId }), "default", { small: true, icon: "layers" })
     );
-    chronHead.append(chronBtns);
+    chronHead.append(chronTitle, chronBtns);
     chronCard.append(chronHead);
-    const openChapters = tl.chapters.filter((c) => !c.consolidatedIntoArcId).sort((a, b) => a.number - b.number);
-    const arcs = tl.arcs.filter((a) => !a.consolidatedIntoVolumeId).sort((a, b) => a.number - b.number);
     const volumes = [...tl.volumes ?? []].sort((a, b) => a.number - b.number);
-    if (volumes.length === 0 && arcs.length === 0 && openChapters.length === 0) {
-      chronCard.append(el("div", "lmem-empty", "No chapters sealed yet. Chapters auto-seal on scene boundaries once enough turns accumulate behind the verbatim tail."));
-    }
-    for (const vol of volumes) {
-      const box = el("div", "lmem-item");
-      const head = el("div", "lmem-item-head");
-      head.append(el("div", "lmem-item-title", `Volume ${vol.number}: ${vol.title}`));
-      const meta = el("div", "lmem-item-meta");
-      meta.append(
-        pill(`${vol.arcIds.length} arcs`, "accent"),
-        pill(`${vol.rawTokens}t \u2192 ${vol.compressedTokens}t`, "good")
-      );
-      if (vol.preservedAnchorIds.length > 0) meta.append(pill(`${vol.preservedAnchorIds.length} anchors kept`));
-      box.append(head, meta, el("div", "lmem-item-body", vol.summary));
-      chronCard.append(box);
-    }
-    for (const arc of arcs) {
-      const box = el("div", "lmem-item");
-      const head = el("div", "lmem-item-head");
-      head.append(el("div", "lmem-item-title", `Arc ${arc.number}: ${arc.title}`));
-      const acts = el("div", "lmem-actions");
-      acts.append(
-        btn("Edit", () => openArcModal(arc), "quiet", true),
-        btn("Unpack", () => send({ type: "delete_arc", chatId: tl.chatId, arcId: arc.id }), "danger", true)
-      );
-      head.append(acts);
-      const meta = el("div", "lmem-item-meta");
-      meta.append(
-        pill(`${arc.chapterIds.length} chapters`, "accent"),
-        pill(`${arc.rawTokens}t \u2192 ${arc.compressedTokens}t`, "good")
-      );
-      if (arc.preservedAnchorIds.length > 0) meta.append(pill(`${arc.preservedAnchorIds.length} anchors kept`));
-      if (arc.locked) meta.append(pill("Locked", "warn"));
-      box.append(head, meta, el("div", "lmem-item-body", arc.summary));
-      chronCard.append(box);
-    }
-    for (const chap of openChapters) {
-      const box = el("div", "lmem-item");
-      const head = el("div", "lmem-item-head");
-      head.append(el("div", "lmem-item-title", `Chapter ${chap.number}: ${chap.title}`));
-      const acts = el("div", "lmem-actions");
-      acts.append(
-        btn("Edit", () => openChapterModal(chap), "quiet", true),
-        btn("Delete", () => send({ type: "delete_chapter", chatId: tl.chatId, chapterId: chap.id }), "danger", true)
-      );
-      head.append(acts);
-      const meta = el("div", "lmem-item-meta");
-      meta.append(
-        pill(`msgs #${chap.startMessageIndex}\u2013#${chap.endMessageIndex}`),
-        pill(`${chap.rawTokens}t \u2192 ${chap.compressedTokens}t`, "good"),
-        pill(chap.sealReason === "scene_shift" ? "Scene Break" : chap.sealReason)
-      );
-      if (chap.locked) meta.append(pill("Locked", "warn"));
-      box.append(head, meta, el("div", "lmem-item-body", chap.deltaSummary));
-      chronCard.append(box);
+    const arcs = tl.arcs.filter((a) => !a.consolidatedIntoVolumeId).sort((a, b) => a.number - b.number);
+    const chapters = tl.chapters.filter((c) => !c.consolidatedIntoArcId).sort((a, b) => a.number - b.number);
+    if (volumes.length === 0 && arcs.length === 0 && chapters.length === 0) {
+      chronCard.append(el("div", "lmem-empty", "No sealed chapters yet. Chapters seal automatically behind your verbatim tail, or click Seal Chapter anytime."));
+    } else {
+      const spine = el("div", "lmem-timeline");
+      const makeChronDetails = (opts) => {
+        const det = el("details", `lmem-chron-entry tier-${opts.tier}`);
+        if (openChronicleIds.has(opts.id)) det.open = true;
+        det.addEventListener("toggle", () => {
+          if (det.open) openChronicleIds.add(opts.id);
+          else openChronicleIds.delete(opts.id);
+        });
+        const sum = el("summary", "lmem-chron-summary");
+        const left = el("div", "lmem-item-main");
+        const topRow = el("div", "lmem-item-meta");
+        topRow.append(
+          el("span", `lmem-mini-badge ${opts.tier === "volume" ? "warn" : opts.tier === "arc" ? "accent" : "good"}`, opts.badge),
+          el("strong", "lmem-item-title", opts.title)
+        );
+        const savedRatio = opts.rawTokens > 0 ? Math.max(0, 1 - opts.compressedTokens / opts.rawTokens) : 0;
+        const subRow = el("div", "lmem-item-meta");
+        subRow.append(
+          el("span", void 0, `${opts.rawTokens}t \u2192 ${opts.compressedTokens}t (${pct(savedRatio)} saved)`),
+          ...opts.metaTags.map((t) => el("span", "lmem-mini-badge", t))
+        );
+        if (opts.locked) subRow.append(el("span", "lmem-mini-badge warn", "locked"));
+        left.append(topRow, subRow);
+        const right = el("div", "lmem-toolbar");
+        if (opts.onEdit) right.append(iconBtn("edit", "Edit entry", opts.onEdit, "lmem-icon-btn-xs"));
+        if (opts.onDelete) right.append(iconBtn("trash", opts.tier === "arc" ? "Unpack arc" : "Delete chapter", opts.onDelete, "lmem-icon-btn-xs danger"));
+        const chev = icon("chevron", true);
+        chev.classList.add("lmem-chron-chevron");
+        right.append(chev);
+        sum.append(left, right);
+        const body = el("div", "lmem-chron-body");
+        body.append(el("div", "lmem-chron-text", opts.summary));
+        det.append(sum, body);
+        return det;
+      };
+      for (const vol of volumes) {
+        spine.append(
+          makeChronDetails({
+            id: vol.id,
+            tier: "volume",
+            badge: `Vol ${vol.number}`,
+            title: vol.title,
+            summary: vol.summary,
+            rawTokens: vol.rawTokens,
+            compressedTokens: vol.compressedTokens,
+            metaTags: [`${vol.arcIds.length} arcs`, ...vol.preservedAnchorIds.length > 0 ? [`${vol.preservedAnchorIds.length} anchors`] : []],
+            locked: vol.locked
+          })
+        );
+      }
+      for (const arc of arcs) {
+        spine.append(
+          makeChronDetails({
+            id: arc.id,
+            tier: "arc",
+            badge: `Arc ${arc.number}`,
+            title: arc.title,
+            summary: arc.summary,
+            rawTokens: arc.rawTokens,
+            compressedTokens: arc.compressedTokens,
+            metaTags: [`${arc.chapterIds.length} ch`, ...arc.preservedAnchorIds.length > 0 ? [`${arc.preservedAnchorIds.length} anchors`] : []],
+            locked: arc.locked,
+            onEdit: () => openArcModal(arc),
+            onDelete: () => send({ type: "delete_arc", chatId: tl.chatId, arcId: arc.id })
+          })
+        );
+      }
+      for (const ch of chapters) {
+        spine.append(
+          makeChronDetails({
+            id: ch.id,
+            tier: "chapter",
+            badge: `Ch ${ch.number}`,
+            title: ch.title,
+            summary: ch.deltaSummary,
+            rawTokens: ch.rawTokens,
+            compressedTokens: ch.compressedTokens,
+            metaTags: [`#${ch.startMessageIndex}\u2013#${ch.endMessageIndex}`, ch.sealReason === "scene_shift" ? "scene break" : ch.sealReason],
+            locked: ch.locked,
+            onEdit: () => openChapterModal(ch),
+            onDelete: () => send({ type: "delete_chapter", chatId: tl.chatId, chapterId: ch.id })
+          })
+        );
+      }
+      chronCard.append(spine);
     }
     view.append(chronCard);
     return view;
   }
+  function renderLedgerItemsInto(container) {
+    container.innerHTML = "";
+    const tl = state?.timeline;
+    if (!tl) return;
+    const r = tl.reduced;
+    const q = searchFilter.trim().toLocaleLowerCase();
+    if (ledgerSubTab === "facts") {
+      const items = Object.values(r.facts).filter((f) => (showResolved || f.status === "active") && (!q || f.text.toLocaleLowerCase().includes(q) || f.entities.some((e) => e.toLocaleLowerCase().includes(q)))).sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.updatedAt - a.updatedAt);
+      if (items.length === 0) {
+        container.append(el("div", "lmem-empty", "No matching facts. Facts are extracted automatically with contradiction/supersede tracking, or click Add."));
+        return;
+      }
+      for (const f of items) {
+        const box = el("div", `lmem-item ${f.pinned ? "pinned" : ""} ${f.locked ? "locked" : ""}`.trim());
+        const main = el("div", "lmem-item-main");
+        const meta = el("div", "lmem-item-meta");
+        meta.append(el("span", "lmem-mini-badge accent", f.category));
+        if (f.status !== "active") meta.append(el("span", "lmem-mini-badge warn", f.status));
+        if (f.pinned) meta.append(el("span", "lmem-mini-badge good", "pinned"));
+        if (f.locked) meta.append(el("span", "lmem-mini-badge", "locked"));
+        if (f.evidence) meta.append(el("span", void 0, `msg #${f.evidence.messageIndex}`));
+        main.append(meta, el("div", "lmem-item-body", f.text));
+        if (f.entities.length > 0) main.append(el("div", "lmem-hint", f.entities.join(" \xB7 ")));
+        if (f.evidence?.excerpt) {
+          const prov = el("details", "lmem-provenance");
+          prov.append(el("summary", void 0, "Source excerpt"), el("blockquote", void 0, f.evidence.excerpt));
+          main.append(prov);
+        }
+        const rail = el("div", "lmem-item-rail");
+        rail.append(
+          iconBtn("pin", f.pinned ? "Unpin" : "Pin", () => send({ type: "toggle_item_flag", chatId: tl.chatId, itemKind: "fact", itemId: f.id, field: "pinned" }), `lmem-icon-btn-xs ${f.pinned ? "active" : ""}`),
+          iconBtn("edit", "Edit fact", () => openItemModal("fact", f, f.id), "lmem-icon-btn-xs"),
+          iconBtn("trash", "Delete fact", () => send({ type: "delete_item", chatId: tl.chatId, itemKind: "fact", itemId: f.id }), "lmem-icon-btn-xs danger")
+        );
+        box.append(main, rail);
+        container.append(box);
+      }
+    } else if (ledgerSubTab === "threads") {
+      const items = Object.values(r.threads).filter((t) => (showResolved || t.status === "open") && (!q || t.title.toLocaleLowerCase().includes(q) || t.summary.toLocaleLowerCase().includes(q))).sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.updatedAt - a.updatedAt);
+      if (items.length === 0) {
+        container.append(el("div", "lmem-empty", "No matching threads. Open story hooks & promises stay protected across hundreds of turns."));
+        return;
+      }
+      for (const t of items) {
+        const box = el("div", `lmem-item ${t.pinned ? "pinned" : ""} ${t.locked ? "locked" : ""}`.trim());
+        const main = el("div", "lmem-item-main");
+        const meta = el("div", "lmem-item-meta");
+        meta.append(el("span", `lmem-mini-badge ${t.urgency === "high" ? "danger" : t.urgency === "medium" ? "warn" : ""}`, t.urgency));
+        if (t.status !== "open") meta.append(el("span", "lmem-mini-badge good", t.status));
+        if (t.pinned) meta.append(el("span", "lmem-mini-badge good", "pinned"));
+        if (t.entities.length > 0) meta.append(el("span", void 0, t.entities.join(" \xB7 ")));
+        main.append(meta, el("div", "lmem-item-title", t.title), el("div", "lmem-item-body", t.summary));
+        const rail = el("div", "lmem-item-rail");
+        rail.append(
+          iconBtn("pin", t.pinned ? "Unpin" : "Pin", () => send({ type: "toggle_item_flag", chatId: tl.chatId, itemKind: "thread", itemId: t.id, field: "pinned" }), `lmem-icon-btn-xs ${t.pinned ? "active" : ""}`),
+          iconBtn("check", t.status === "open" ? "Resolve thread" : "Reopen thread", () => send({ type: "set_item_status", chatId: tl.chatId, itemKind: "thread", itemId: t.id, status: t.status === "open" ? "resolved" : "open" }), "lmem-icon-btn-xs good"),
+          iconBtn("edit", "Edit thread", () => openItemModal("thread", t, t.id), "lmem-icon-btn-xs")
+        );
+        box.append(main, rail);
+        container.append(box);
+      }
+    } else if (ledgerSubTab === "secrets") {
+      const items = Object.values(r.secrets).filter((s) => (showResolved || s.status === "active") && (!q || s.summary.toLocaleLowerCase().includes(q))).sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.updatedAt - a.updatedAt);
+      if (items.length === 0) {
+        container.append(el("div", "lmem-empty", "No matching secrets. Secrets enforce strict epistemic boundaries so absent knowers never leak information."));
+        return;
+      }
+      for (const s of items) {
+        const box = el("div", `lmem-item ${s.pinned ? "pinned" : ""} ${s.locked ? "locked" : ""}`.trim());
+        const main = el("div", "lmem-item-main");
+        const meta = el("div", "lmem-item-meta");
+        meta.append(el("span", `lmem-mini-badge ${s.status === "active" ? "accent" : "good"}`, s.status === "active" ? "epistemic guard" : s.status));
+        if (s.pinned) meta.append(el("span", "lmem-mini-badge warn", "force inject"));
+        main.append(meta, el("div", "lmem-item-body", s.summary));
+        const ep = el("div", "lmem-epistemic-box");
+        const r1 = el("div", "lmem-epistemic-row");
+        r1.append(el("span", "lmem-epistemic-dot known"), el("span", "lmem-epistemic-label", "Known by"), document.createTextNode(s.knownBy.join(", ") || "\u2014"));
+        const r2 = el("div", "lmem-epistemic-row");
+        r2.append(el("span", "lmem-epistemic-dot hidden"), el("span", "lmem-epistemic-label", "Hidden from"), document.createTextNode(s.concealedFrom.join(", ") || "\u2014"));
+        ep.append(r1, r2);
+        if (s.falseBeliefs.length > 0) {
+          const r3 = el("div", "lmem-epistemic-row");
+          r3.append(
+            el("span", "lmem-epistemic-dot false"),
+            el("span", "lmem-epistemic-label", "False beliefs"),
+            document.createTextNode(s.falseBeliefs.map((fb) => `${fb.actor} thinks "${fb.belief}"`).join("; "))
+          );
+          ep.append(r3);
+        }
+        main.append(ep);
+        const rail = el("div", "lmem-item-rail");
+        rail.append(
+          iconBtn("pin", s.pinned ? "Unpin" : "Force-pin into prompt", () => send({ type: "toggle_item_flag", chatId: tl.chatId, itemKind: "secret", itemId: s.id, field: "pinned" }), `lmem-icon-btn-xs ${s.pinned ? "active" : ""}`),
+          iconBtn("check", s.status === "active" ? "Mark revealed" : "Re-hide secret", () => send({ type: "set_item_status", chatId: tl.chatId, itemKind: "secret", itemId: s.id, status: s.status === "active" ? "revealed" : "active" }), "lmem-icon-btn-xs good"),
+          iconBtn("edit", "Edit secret", () => openItemModal("secret", s, s.id), "lmem-icon-btn-xs"),
+          iconBtn("trash", "Delete secret", () => send({ type: "delete_item", chatId: tl.chatId, itemKind: "secret", itemId: s.id }), "lmem-icon-btn-xs danger")
+        );
+        box.append(main, rail);
+        container.append(box);
+      }
+    } else {
+      const items = Object.values(r.relations).filter((rel) => (showResolved || rel.status === "active") && (!q || `${rel.from} ${rel.to} ${rel.stance} ${rel.summary}`.toLocaleLowerCase().includes(q))).sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.updatedAt - a.updatedAt);
+      if (items.length === 0) {
+        container.append(el("div", "lmem-empty", "No matching relations."));
+        return;
+      }
+      for (const rel of items) {
+        const box = el("div", `lmem-item ${rel.pinned ? "pinned" : ""} ${rel.locked ? "locked" : ""}`.trim());
+        const main = el("div", "lmem-item-main");
+        const meta = el("div", "lmem-item-meta");
+        meta.append(el("strong", "lmem-item-title", `${rel.from} \u2192 ${rel.to}`), el("span", "lmem-mini-badge accent", rel.stance));
+        main.append(meta, el("div", "lmem-item-body", rel.summary));
+        const rail = el("div", "lmem-item-rail");
+        rail.append(
+          iconBtn("pin", rel.pinned ? "Unpin" : "Pin", () => send({ type: "toggle_item_flag", chatId: tl.chatId, itemKind: "relation", itemId: rel.id, field: "pinned" }), `lmem-icon-btn-xs ${rel.pinned ? "active" : ""}`),
+          iconBtn("edit", "Edit relation", () => openItemModal("relation", rel, rel.id), "lmem-icon-btn-xs"),
+          iconBtn("trash", "Delete relation", () => send({ type: "delete_item", chatId: tl.chatId, itemKind: "relation", itemId: rel.id }), "lmem-icon-btn-xs danger")
+        );
+        box.append(main, rail);
+        container.append(box);
+      }
+    }
+  }
   function renderLedgerView() {
-    const view = el("div", "lmem-form");
+    const view = el("div", "lmem-view");
     const tl = state?.timeline;
     if (!tl) return view;
     const r = tl.reduced;
@@ -1176,130 +2025,40 @@ function setup(ctx) {
     }
     view.append(sub);
     const bar = el("div", "lmem-toolbar");
+    const searchWrap = el("div", "lmem-search-wrap");
+    searchWrap.append(icon("search", true));
     const search = el("input", "lmem-input");
-    search.style.flex = "1";
-    search.placeholder = `Filter ${ledgerSubTab}\u2026`;
+    search.placeholder = `Search ${ledgerSubTab}\u2026`;
     search.value = searchFilter;
     search.addEventListener("input", () => {
       searchFilter = search.value;
-      render();
+      if (ledgerListHost) renderLedgerItemsInto(ledgerListHost);
     });
+    searchWrap.append(search);
     const addKind = ledgerSubTab === "facts" ? "fact" : ledgerSubTab === "threads" ? "thread" : ledgerSubTab === "secrets" ? "secret" : "relation";
     bar.append(
-      search,
-      btn(showResolved ? "Hide Closed" : "Show Closed", () => {
+      searchWrap,
+      btn(showResolved ? "Closed: On" : "Closed", () => {
         showResolved = !showResolved;
         render();
-      }, "quiet", true),
-      btn(`+ Add`, () => openItemModal(addKind), "primary", true)
+      }, showResolved ? "default" : "quiet", { small: true }),
+      btn("Add", () => openItemModal(addKind), "primary", { small: true, icon: "plus" })
     );
     view.append(bar);
-    const q = searchFilter.trim().toLocaleLowerCase();
-    if (ledgerSubTab === "facts") {
-      const items = Object.values(r.facts).filter((f) => (showResolved || f.status === "active") && (!q || f.text.toLocaleLowerCase().includes(q) || f.entities.some((e) => e.toLocaleLowerCase().includes(q)))).sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.updatedAt - a.updatedAt);
-      if (items.length === 0) view.append(el("div", "lmem-empty", "No matching facts."));
-      for (const f of items) {
-        const box = el("div", "lmem-item");
-        const head = el("div", "lmem-item-head");
-        const meta = el("div", "lmem-item-meta");
-        meta.append(pill(f.category, "accent"));
-        if (f.status !== "active") meta.append(pill(f.status, "warn"));
-        if (f.pinned) meta.append(pill("Pinned", "good"));
-        if (f.locked) meta.append(pill("Locked"));
-        if (f.evidence) meta.append(el("span", void 0, `msg #${f.evidence.messageIndex}`));
-        const acts = el("div", "lmem-actions");
-        acts.append(
-          btn(f.pinned ? "Unpin" : "Pin", () => send({ type: "toggle_item_flag", chatId: tl.chatId, itemKind: "fact", itemId: f.id, field: "pinned" }), "quiet", true),
-          btn("Edit", () => openItemModal("fact", f, f.id), "quiet", true),
-          btn("Delete", () => send({ type: "delete_item", chatId: tl.chatId, itemKind: "fact", itemId: f.id }), "danger", true)
-        );
-        head.append(meta, acts);
-        box.append(head, el("div", "lmem-item-body", f.text));
-        if (f.entities.length > 0) box.append(el("div", "lmem-hint", `Entities: ${f.entities.join(", ")}`));
-        view.append(box);
-      }
-    } else if (ledgerSubTab === "threads") {
-      const items = Object.values(r.threads).filter((t) => (showResolved || t.status === "open") && (!q || t.title.toLocaleLowerCase().includes(q) || t.summary.toLocaleLowerCase().includes(q))).sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.updatedAt - a.updatedAt);
-      if (items.length === 0) view.append(el("div", "lmem-empty", "No matching threads."));
-      for (const t of items) {
-        const box = el("div", "lmem-item");
-        const head = el("div", "lmem-item-head");
-        head.append(el("div", "lmem-item-title", t.title));
-        const acts = el("div", "lmem-actions");
-        acts.append(
-          btn(t.pinned ? "Unpin" : "Pin", () => send({ type: "toggle_item_flag", chatId: tl.chatId, itemKind: "thread", itemId: t.id, field: "pinned" }), "quiet", true),
-          btn(t.status === "open" ? "Resolve" : "Reopen", () => send({ type: "set_item_status", chatId: tl.chatId, itemKind: "thread", itemId: t.id, status: t.status === "open" ? "resolved" : "open" }), "quiet", true),
-          btn("Edit", () => openItemModal("thread", t, t.id), "quiet", true)
-        );
-        head.append(acts);
-        const meta = el("div", "lmem-item-meta");
-        meta.append(pill(t.urgency, t.urgency === "high" ? "danger" : t.urgency === "medium" ? "warn" : "default"));
-        if (t.status !== "open") meta.append(pill(t.status, "good"));
-        if (t.entities.length > 0) meta.append(el("span", void 0, t.entities.join(", ")));
-        box.append(head, meta, el("div", "lmem-item-body", t.summary));
-        view.append(box);
-      }
-    } else if (ledgerSubTab === "secrets") {
-      const items = Object.values(r.secrets).filter((s) => (showResolved || s.status === "active") && (!q || s.summary.toLocaleLowerCase().includes(q))).sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.updatedAt - a.updatedAt);
-      if (items.length === 0) view.append(el("div", "lmem-empty", "No matching secrets. Secrets track who knows, who is unaware, and any false beliefs to prevent omniscient leakage."));
-      for (const s of items) {
-        const box = el("div", "lmem-item");
-        const head = el("div", "lmem-item-head");
-        const meta = el("div", "lmem-item-meta");
-        meta.append(pill(s.status === "active" ? "Epistemic Guard" : s.status, s.status === "active" ? "accent" : "good"));
-        if (s.pinned) meta.append(pill("Pinned", "warn"));
-        const acts = el("div", "lmem-actions");
-        acts.append(
-          btn(s.status === "active" ? "Mark Revealed" : "Re-hide", () => send({ type: "set_item_status", chatId: tl.chatId, itemKind: "secret", itemId: s.id, status: s.status === "active" ? "revealed" : "active" }), "quiet", true),
-          btn("Edit", () => openItemModal("secret", s, s.id), "quiet", true),
-          btn("Delete", () => send({ type: "delete_item", chatId: tl.chatId, itemKind: "secret", itemId: s.id }), "danger", true)
-        );
-        head.append(meta, acts);
-        box.append(head, el("div", "lmem-item-body", s.summary));
-        const ep = el("div", "lmem-epistemic-box");
-        const r1 = el("div", "lmem-epistemic-row");
-        r1.append(el("strong", void 0, "Known by:"), document.createTextNode(s.knownBy.join(", ") || "\u2014"));
-        const r2 = el("div", "lmem-epistemic-row");
-        r2.append(el("strong", void 0, "Hidden from:"), document.createTextNode(s.concealedFrom.join(", ") || "\u2014"));
-        ep.append(r1, r2);
-        if (s.falseBeliefs.length > 0) {
-          const r3 = el("div", "lmem-epistemic-row");
-          r3.append(
-            el("strong", void 0, "False beliefs:"),
-            document.createTextNode(s.falseBeliefs.map((fb) => `${fb.actor} thinks "${fb.belief}"`).join("; "))
-          );
-          ep.append(r3);
-        }
-        box.append(ep);
-        view.append(box);
-      }
-    } else {
-      const items = Object.values(r.relations).filter((rel) => (showResolved || rel.status === "active") && (!q || `${rel.from} ${rel.to} ${rel.stance} ${rel.summary}`.toLocaleLowerCase().includes(q))).sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.updatedAt - a.updatedAt);
-      if (items.length === 0) view.append(el("div", "lmem-empty", "No matching relations."));
-      for (const rel of items) {
-        const box = el("div", "lmem-item");
-        const head = el("div", "lmem-item-head");
-        head.append(el("div", "lmem-item-title", `${rel.from} \u2192 ${rel.to}`));
-        const acts = el("div", "lmem-actions");
-        acts.append(
-          btn(rel.pinned ? "Unpin" : "Pin", () => send({ type: "toggle_item_flag", chatId: tl.chatId, itemKind: "relation", itemId: rel.id, field: "pinned" }), "quiet", true),
-          btn("Edit", () => openItemModal("relation", rel, rel.id), "quiet", true),
-          btn("Delete", () => send({ type: "delete_item", chatId: tl.chatId, itemKind: "relation", itemId: rel.id }), "danger", true)
-        );
-        head.append(acts);
-        box.append(head, pill(rel.stance, "accent"), el("div", "lmem-item-body", rel.summary));
-        view.append(box);
-      }
-    }
+    ledgerListHost = el("div", "lmem-form");
+    renderLedgerItemsInto(ledgerListHost);
+    view.append(ledgerListHost);
     return view;
   }
   function renderPreviewView() {
-    const view = el("div", "lmem-form");
+    const view = el("div", "lmem-view");
     const tl = state?.timeline;
     if (!tl) return view;
     const headRow = el("div", "lmem-card-head");
+    const headTitle = el("span", "lmem-section-title");
+    headTitle.append(icon("preview", true), document.createTextNode("Two-Zone Prompt & Cache Inspector"));
     headRow.append(
-      el("span", "lmem-section-title", "Two-Zone Prompt & Cache Inspector"),
+      headTitle,
       btn(
         "Compute Live Preview",
         async () => {
@@ -1316,55 +2075,133 @@ function setup(ctx) {
           }
         },
         "primary",
-        true
+        { small: true, icon: "zap" }
       )
     );
     view.append(headRow);
     const p = previewData ?? state?.lastPreview ?? null;
     if (!p) {
-      view.append(el("div", "lmem-empty", "Click 'Compute Live Preview' to inspect exact Zone A (Prefix-Cached) and Zone B (Late-Tail Dynamic) injection."));
+      view.append(el("div", "lmem-empty", "Click 'Compute Live Preview' to inspect exact Zone A (Prefix-Cached) and Zone B (Late-Tail Dynamic) injection, token budgets, and epistemic filtering."));
       return view;
     }
-    const summaryCard = el("div", "lmem-card");
+    const summaryCard = el("div", "lmem-card lmem-card-accent");
+    const prefixRatio = Math.max(0, Math.min(1, p.estimatedCacheRatio));
+    const totalEstTokens = Math.max(1, p.compiledChronicleTokens + p.dynamicTokens + Math.round(p.rawHistoryTokens * (1 - p.compressionRatio)));
+    const dynamicRatio = Math.min(1 - prefixRatio, p.dynamicTokens / totalEstTokens);
+    const tailRatio = Math.max(0, 1 - prefixRatio - dynamicRatio);
+    const bar = el("div", "lmem-zone-bar");
+    const segA = el("div", "lmem-zone-seg prefix");
+    segA.style.width = pct(prefixRatio);
+    const segB = el("div", "lmem-zone-seg dynamic");
+    segB.style.width = pct(dynamicRatio);
+    const segC = el("div", "lmem-zone-seg tail");
+    segC.style.width = pct(tailRatio);
+    bar.append(segA, segB, segC);
+    const legend = el("div", "lmem-zone-legend");
+    const addLeg = (color, label) => {
+      const item = el("span", "lmem-legend-item");
+      const sw = el("span", "lmem-legend-swatch");
+      sw.style.background = color;
+      item.append(sw, document.createTextNode(label));
+      legend.append(item);
+    };
+    addLeg("var(--lmem-success)", `Zone A Cached Prefix (${pct(prefixRatio)})`);
+    addLeg("var(--lmem-accent)", `Zone B Dynamic (${p.dynamicTokens}t)`);
+    addLeg("var(--lmem-dim)", `Trailing Verbatim`);
     const meta = el("div", "lmem-item-meta");
     meta.append(
-      pill(`Prefix Cacheable: ${pct(p.estimatedCacheRatio)}`, "good"),
       pill(`Compression: ${pct(p.compressionRatio)}`, "accent"),
       pill(`Placement: ${p.dynamicPlacement}`),
-      pill(`Dynamic: ${p.dynamicTokens}t`),
       pill(`Omitted Secrets: ${p.recallDebug.omittedSecretCount}`, p.recallDebug.omittedSecretCount > 0 ? "good" : "default")
     );
-    summaryCard.append(meta);
     summaryCard.append(
+      bar,
+      legend,
+      meta,
       el("div", "lmem-hint", `Present Cast: ${p.recallDebug.presentCast.join(", ") || "(none detected)"} \xB7 Prefix Hash: ${p.prefixHash}`)
     );
     view.append(summaryCard);
     const zoneA = el("div", "lmem-card");
-    zoneA.append(el("span", "lmem-section-title", `Zone A \u2014 Splice-in-Place Prefix (${p.splicedVolumes.length} Volumes, ${p.splicedArcs.length} Arcs, ${p.splicedChapters.length} Chapters)`));
-    if (p.splicedVolumes.length === 0 && p.splicedArcs.length === 0 && p.splicedChapters.length === 0) {
-      zoneA.append(el("div", "lmem-hint", "No sealed chapters, arcs, or volumes spliced yet; all chat messages pass verbatim."));
-    } else {
-      const text = [
-        ...p.splicedVolumes.map((v) => `[Volume ${v.number}: ${v.title}] (${v.tokens}t)
+    const zoneAText = [
+      ...p.splicedVolumes.map((v) => `[Volume ${v.number}: ${v.title}] (${v.tokens}t)
 ${v.summary}`),
-        ...p.splicedArcs.map((a) => `[Arc ${a.number}: ${a.title}] (${a.tokens}t)
+      ...p.splicedArcs.map((a) => `[Arc ${a.number}: ${a.title}] (${a.tokens}t)
 ${a.summary}`),
-        ...p.splicedChapters.map((c) => `[Chapter ${c.number}: ${c.title}] (${c.tokens}t)
+      ...p.splicedChapters.map((c) => `[Chapter ${c.number}: ${c.title}] (${c.tokens}t)
 ${c.summary}`)
-      ].join("\n\n");
-      zoneA.append(el("pre", "lmem-code", text));
+    ].join("\n\n");
+    const zoneAHead = el("div", "lmem-card-head");
+    zoneAHead.append(el("span", "lmem-section-title", `Zone A \u2014 Splice-in-Place Prefix (${p.splicedVolumes.length}V \xB7 ${p.splicedArcs.length}A \xB7 ${p.splicedChapters.length}C)`));
+    if (zoneAText) {
+      zoneAHead.append(
+        iconBtn("copy", "Copy Zone A text", async () => {
+          if (await copyToClipboard(zoneAText)) showNotice("success", "Copied Zone A chronicle.");
+        }, "lmem-icon-btn-xs")
+      );
     }
+    zoneA.append(zoneAHead);
+    zoneA.append(
+      zoneAText ? el("pre", "lmem-code", zoneAText) : el("div", "lmem-hint", "No sealed chapters, arcs, or volumes spliced yet; all chat turns pass verbatim.")
+    );
     view.append(zoneA);
     const zoneB = el("div", "lmem-card");
-    zoneB.append(el("span", "lmem-section-title", `Zone B \u2014 Dynamic Late-Tail Recall (${p.dynamicTokens}t)`));
-    zoneB.append(el("pre", "lmem-code", p.dynamicBlock ?? "(Empty \u2014 no active facts, anchors, threads, relations, or eligible secrets yet.)"));
+    const zoneBHead = el("div", "lmem-card-head");
+    zoneBHead.append(el("span", "lmem-section-title", `Zone B \u2014 Dynamic Late-Tail Recall (${p.dynamicTokens}t)`));
+    if (p.dynamicBlock) {
+      zoneBHead.append(
+        iconBtn("copy", "Copy Zone B text", async () => {
+          if (await copyToClipboard(p.dynamicBlock)) showNotice("success", "Copied Zone B recall block.");
+        }, "lmem-icon-btn-xs")
+      );
+    }
+    zoneB.append(
+      zoneBHead,
+      el("pre", "lmem-code", p.dynamicBlock ?? "(Empty \u2014 no active facts, anchors, threads, relations, or eligible secrets yet.)")
+    );
+    const dbg = p.recallDebug;
+    const dbgDet = el("details", "lmem-provenance");
+    dbgDet.append(
+      el(
+        "summary",
+        void 0,
+        `Recall scoring breakdown (${dbg.includedAnchors.length} anchors \xB7 ${dbg.includedSecrets.length} secrets \xB7 ${dbg.includedThreads.length} threads \xB7 ${dbg.includedRelations.length} rels \xB7 ${dbg.includedFacts.length} facts)`
+      )
+    );
+    const dbgLines = [
+      ...dbg.includedAnchors.map((a) => `[anchor score=${a.score}] "${a.quote}"`),
+      ...dbg.includedSecrets.map((s) => `[secret score=${s.score}] ${s.summary} (known: ${s.knownBy.join(", ")})`),
+      ...dbg.includedThreads.map((t) => `[thread score=${t.score}] ${t.title}`),
+      ...dbg.includedRelations.map((r) => `[relation score=${r.score}] ${r.label}`),
+      ...dbg.includedFacts.map((f) => `[fact score=${f.score}] ${f.text}`)
+    ];
+    dbgDet.append(el("blockquote", void 0, dbgLines.length > 0 ? dbgLines.join("\n") : "No entries scored."));
+    zoneB.append(dbgDet);
     view.append(zoneB);
     return view;
   }
   function renderDiagnosticsView() {
-    const view = el("div", "lmem-form");
+    const view = el("div", "lmem-view");
     const tl = state?.timeline;
     if (!tl) return view;
+    const policyCard = el("div", "lmem-card");
+    const pHead = el("div", "lmem-card-head");
+    pHead.append(el("span", "lmem-section-title", "Auto-Update Cadence"), pill(tl.updateMode, "accent"));
+    policyCard.append(pHead);
+    const modeGrid = el("div", "lmem-mode-grid");
+    for (const mode of ["immediate", "lagged", "windowed", "manual"]) {
+      const b = el("button", tl.updateMode === mode ? "lmem-mode-btn active" : "lmem-mode-btn", mode);
+      b.type = "button";
+      b.addEventListener(
+        "click",
+        () => send({ type: "set_update_policy", chatId: tl.chatId, mode, lagTurns: mode === "lagged" ? Math.max(1, tl.updateLagTurns || 2) : 0 })
+      );
+      modeGrid.append(b);
+    }
+    policyCard.append(modeGrid);
+    const s = state?.settings;
+    const modeDesc = tl.updateMode === "windowed" && s ? `Zero sidecar calls until ${s.verbatimTailMessages + s.maxChapterMessages} uncovered messages accumulate \u2192 extracts & seals oldest ${s.minChapterMessages === s.maxChapterMessages ? s.maxChapterMessages : `${s.minChapterMessages}\u2013${s.maxChapterMessages}`}, keeping newest ${s.verbatimTailMessages} verbatim.` : tl.updateMode === "lagged" ? `Leaves ${Math.max(1, tl.updateLagTurns || 2)} turn(s) behind the latest reply so you can swipe before extraction runs.` : tl.updateMode === "manual" ? "Automatic sidecar extraction is off. Click the Sync button in the header whenever you want to update." : "Reconciles and extracts new events asynchronously after every completed reply.";
+    policyCard.append(el("div", "lmem-hint", modeDesc));
+    view.append(policyCard);
     const toolsCard = el("div", "lmem-card");
     toolsCard.append(el("span", "lmem-section-title", "Portability & Maintenance"));
     const bar = el("div", "lmem-toolbar");
@@ -1381,7 +2218,7 @@ ${c.summary}`)
         } catch (err) {
           showNotice("error", err instanceof Error ? err.message : String(err));
         }
-      }),
+      }, "default", { small: true, icon: "download" }),
       btn("Import JSON", () => {
         const picker = el("input");
         picker.type = "file";
@@ -1398,60 +2235,62 @@ ${c.summary}`)
           }
         });
         picker.click();
-      }),
-      btn("Export to World Book", async () => {
+      }, "default", { small: true, icon: "upload" }),
+      btn("Export World Book", async () => {
         try {
           await request({ type: "export_worldbook", requestId: createReqId(), chatId: tl.chatId });
         } catch (err) {
           showNotice("error", err instanceof Error ? err.message : String(err));
         }
-      }),
-      btn("Rebuild Unlocked", () => send({ type: "rebuild", chatId: tl.chatId }), "danger"),
-      btn("Deactivate", () => send({ type: "deactivate", chatId: tl.chatId }), "quiet")
+      }, "default", { small: true, icon: "book" }),
+      btn("Rebuild Unlocked", () => send({ type: "rebuild", chatId: tl.chatId }), "danger", { small: true }),
+      btn("Deactivate", () => send({ type: "deactivate", chatId: tl.chatId }), "quiet", { small: true })
     );
     toolsCard.append(bar);
-    const policyRow = el("div", "lmem-toolbar");
-    policyRow.append(el("span", "lmem-label", "Auto-Update Mode:"));
-    for (const mode of ["immediate", "lagged", "windowed", "manual"]) {
-      policyRow.append(
-        btn(
-          mode,
-          () => send({ type: "set_update_policy", chatId: tl.chatId, mode, lagTurns: mode === "lagged" ? Math.max(1, tl.updateLagTurns || 2) : 0 }),
-          tl.updateMode === mode ? "primary" : "quiet",
-          true
-        )
-      );
-    }
-    toolsCard.append(policyRow);
-    if (tl.updateMode === "windowed") {
-      const s = state?.settings;
-      if (s) {
-        const triggerAt = s.verbatimTailMessages + s.maxChapterMessages;
-        toolsCard.append(
-          el(
-            "div",
-            "lmem-hint",
-            `Windowed mode: waits until ${triggerAt} uncovered messages accumulate, then extracts & seals the oldest ${s.minChapterMessages === s.maxChapterMessages ? s.maxChapterMessages : `${s.minChapterMessages}\u2013${s.maxChapterMessages}`} (keeping the newest ${s.verbatimTailMessages} untouched).`
-          )
-        );
-      }
-    }
     view.append(toolsCard);
+    const capCard = el("div", "lmem-card");
+    capCard.append(el("span", "lmem-section-title", "Host Permissions"));
+    const capGrid = el("div", "lmem-cap-grid");
+    const pState = state?.permissions;
+    const capList = [
+      ["interceptor", Boolean(pState?.interceptor)],
+      ["generation", Boolean(pState?.generation)],
+      ["chat_mutation", Boolean(pState?.chatMutation)],
+      ["chats", Boolean(pState?.chats)],
+      ["embeddings", Boolean(pState?.embeddings)],
+      ["world_books", Boolean(pState?.worldBooks)]
+    ];
+    for (const [name, granted] of capList) {
+      const row = el("div", granted ? "lmem-cap granted" : "lmem-cap");
+      row.append(el("span", "lmem-cap-dot"), el("span", void 0, name), el("strong", void 0, granted ? "ok" : "off"));
+      capGrid.append(row);
+    }
+    capCard.append(capGrid);
+    view.append(capCard);
     const cacheCard = el("div", "lmem-card");
     cacheCard.append(el("span", "lmem-section-title", `KV Cache Telemetry (${tl.cache.totalTurns} turns)`));
     if (tl.cache.recentTurns.length === 0) {
-      cacheCard.append(el("div", "lmem-empty", "Generate messages in this chat to measure live KV prefix cache stability."));
+      cacheCard.append(el("div", "lmem-empty", "Generate replies in this chat to track live KV prefix cache stability."));
     } else {
       for (const turn of [...tl.cache.recentTurns].reverse().slice(0, 8)) {
         const row = el("div", "lmem-item");
+        const main = el("div", "lmem-item-main");
         const meta = el("div", "lmem-item-meta");
         meta.append(
-          pill(turn.reason, turn.reason === "cache_hit" ? "good" : turn.reason === "chapter_sealed" || turn.reason === "arc_consolidated" ? "accent" : "warn"),
-          el("span", void 0, `Cached prefix: ${pct(turn.cachedPrefixRatio)}`),
-          el("span", void 0, `Compression: ${pct(turn.compressionRatio)}`),
-          el("span", void 0, `${turn.splicedArcCount}A/${turn.splicedChapterCount}C`)
+          pill(
+            turn.reason,
+            turn.reason === "cache_hit" ? "good" : turn.reason.includes("consolidated") || turn.reason === "chapter_sealed" ? "accent" : "warn"
+          ),
+          el("span", void 0, `Cached: ${pct(turn.cachedPrefixRatio)}`),
+          el("span", void 0, `Saved: ${pct(turn.compressionRatio)}`),
+          el("span", void 0, `${turn.splicedVolumeCount ?? 0}V/${turn.splicedArcCount}A/${turn.splicedChapterCount}C`)
         );
-        row.append(meta);
+        const meter = el("div", "lmem-meter");
+        const fill = el("div", `lmem-meter-fill ${turn.reason === "cache_hit" ? "good" : ""}`.trim());
+        fill.style.width = pct(turn.cachedPrefixRatio);
+        meter.append(fill);
+        main.append(meta, meter);
+        row.append(main);
         cacheCard.append(row);
       }
     }
@@ -1460,19 +2299,21 @@ ${c.summary}`)
     runsCard.append(el("span", "lmem-section-title", "Recent Sidecar Runs"));
     const runs = state?.recentRuns ?? [];
     if (runs.length === 0) {
-      runsCard.append(el("div", "lmem-empty", "No sidecar LLM calls recorded yet."));
+      runsCard.append(el("div", "lmem-empty", "No sidecar calls recorded in this session yet."));
     } else {
       for (const run of runs.slice(0, 10)) {
         const item = el("div", "lmem-item");
+        const main = el("div", "lmem-item-main");
         const meta = el("div", "lmem-item-meta");
         meta.append(
           pill(run.operation, run.ok ? "good" : "danger"),
           el("span", void 0, `${run.durationMs}ms`),
-          el("span", void 0, run.structuredSource)
+          el("span", "lmem-mini-badge", run.structuredSource)
         );
         if (run.model) meta.append(el("span", void 0, run.model));
         if (run.inputTokens !== null) meta.append(el("span", void 0, `${run.inputTokens} in`));
-        item.append(meta, el("div", "lmem-item-body", run.error ?? run.summary));
+        main.append(meta, el("div", "lmem-item-body", run.error ?? run.summary));
+        item.append(main);
         runsCard.append(item);
       }
     }
@@ -1480,256 +2321,345 @@ ${c.summary}`)
     return view;
   }
   function renderSettingsView() {
-    const view = el("div", "lmem-form");
+    const view = el("div", "lmem-view");
     if (!state || !settingsDraft) return view;
     const draft = settingsDraft;
-    const markDirty = () => {
-      settingsDirty = true;
-    };
+    const topBar = el("div", "lmem-card-head");
+    const saveBadge = el("span", "lmem-pill lmem-pill-good", "All changes saved");
+    saveStatusNode = saveBadge;
+    updateSavePill();
+    topBar.append(
+      saveBadge,
+      btn("Save Now", () => void persistDraftSettings(true), "primary", { small: true, icon: "check" })
+    );
+    view.append(topBar);
     const card1 = el("div", "lmem-card");
-    card1.append(el("span", "lmem-section-title", "Sidecar Model & Connection"));
-    const connSel = el("select", "lmem-select");
-    const inheritOpt = el("option", void 0, "Use Active / Chat Connection");
-    inheritOpt.value = "";
-    connSel.append(inheritOpt);
-    for (const c of state.connections) {
-      const opt = el("option", void 0, `${c.name} (${c.provider} \xB7 ${c.model})`);
-      opt.value = c.id;
-      if (draft.controllerConnectionId === c.id) opt.selected = true;
-      connSel.append(opt);
-    }
-    connSel.addEventListener("change", () => {
-      draft.controllerConnectionId = connSel.value || null;
-      markDirty();
-    });
-    const modelIn = el("input", "lmem-input");
-    modelIn.placeholder = "Leave blank to use connection default";
-    modelIn.value = draft.controllerModel;
-    modelIn.addEventListener("input", () => {
-      draft.controllerModel = modelIn.value;
-      markDirty();
-    });
-    const tempIn = el("input", "lmem-input");
-    tempIn.type = "number";
-    tempIn.step = "0.05";
-    tempIn.min = "0";
-    tempIn.max = "1.5";
-    tempIn.value = String(draft.controllerTemperature);
-    tempIn.addEventListener("input", () => {
-      draft.controllerTemperature = Number(tempIn.value);
-      markDirty();
-    });
-    const timeoutIn = el("input", "lmem-input");
-    timeoutIn.type = "number";
-    timeoutIn.min = "15";
-    timeoutIn.max = "300";
-    timeoutIn.value = String(draft.controllerTimeoutSeconds);
-    timeoutIn.addEventListener("input", () => {
-      draft.controllerTimeoutSeconds = Number(timeoutIn.value);
-      markDirty();
-    });
-    const fConn = el("div", "lmem-field");
-    fConn.append(el("label", "lmem-label", "Connection Profile"), connSel);
-    const fModel = el("div", "lmem-field");
-    fModel.append(el("label", "lmem-label", "Model Override"), modelIn);
-    const row1 = el("div", "lmem-field-row");
-    const fTemp = el("div", "lmem-field");
-    fTemp.append(el("label", "lmem-label", "Temperature"), tempIn);
-    const fTo = el("div", "lmem-field");
-    fTo.append(el("label", "lmem-label", "Timeout (s)"), timeoutIn);
-    row1.append(fTemp, fTo);
-    const makeToggle = (label, desc, checked, onChange) => {
-      const lbl = el("label", "lmem-toggle");
-      const copy = el("div", "lmem-toggle-copy");
-      copy.append(el("strong", void 0, label), el("span", void 0, desc));
-      const cb = el("input");
-      cb.type = "checkbox";
-      cb.checked = checked;
-      cb.addEventListener("change", () => {
-        onChange(cb.checked);
-        markDirty();
-      });
-      lbl.append(copy, cb);
-      return lbl;
+    card1.append(el("span", "lmem-section-title", "Sidecar Connection & Model"));
+    const connField = el("div", "lmem-field");
+    connField.append(el("label", "lmem-label", "Connection Profile"));
+    const connSlot = el("div", "lmem-control-slot");
+    const connOptions = state.connections.map((c) => ({
+      value: c.id,
+      label: c.name,
+      sublabel: `${c.provider} \xB7 ${c.model}`,
+      group: c.provider
+    }));
+    const onConnChange = (val) => {
+      draft.controllerConnectionId = val || null;
+      scheduleAutoSave();
+      render();
     };
-    card1.append(
-      fConn,
-      fModel,
-      row1,
-      makeToggle("Disable Sidecar Reasoning", "Sends reasoning: off for fast, cheap extraction calls.", draft.disableControllerReasoning, (v) => {
-        draft.disableControllerReasoning = v;
+    const connFallback = () => {
+      connSlot.innerHTML = "";
+      const sel = el("select", "lmem-select");
+      const defOpt = el("option", void 0, "Use Active / Chat Connection");
+      defOpt.value = "";
+      sel.append(defOpt);
+      for (const c of state.connections) {
+        const opt = el("option", void 0, `${c.name} (${c.provider} \xB7 ${c.model})`);
+        opt.value = c.id;
+        if (draft.controllerConnectionId === c.id) opt.selected = true;
+        sel.append(opt);
+      }
+      sel.addEventListener("change", () => onConnChange(sel.value));
+      connSlot.append(sel);
+    };
+    if (typeof ctx.components?.mountSelect === "function") {
+      queueMount(
+        () => ctx.components.mountSelect(connSlot, {
+          value: draft.controllerConnectionId ?? "",
+          options: connOptions,
+          placeholder: "Use Active / Chat Connection",
+          searchPlaceholder: "Search connections\u2026",
+          emptyMessage: "No LLM connections found.",
+          clearable: true,
+          clearLabel: "Use Active / Chat Connection",
+          ariaLabel: "Sidecar connection profile",
+          onChange: onConnChange
+        }),
+        connFallback
+      );
+    } else {
+      connFallback();
+    }
+    connField.append(connSlot);
+    const modelField = el("div", "lmem-field");
+    modelField.append(el("label", "lmem-label", "Model Override"));
+    const modelSlot = el("div", "lmem-control-slot");
+    const selectedConn = state.connections.find((c) => c.id === draft.controllerConnectionId);
+    const onModelChange = (val) => {
+      draft.controllerModel = val.trim();
+      scheduleAutoSave();
+    };
+    const modelFallback = () => {
+      modelSlot.innerHTML = "";
+      const inp = el("input", "lmem-input");
+      inp.placeholder = selectedConn?.model || "Leave blank to use connection default";
+      inp.value = draft.controllerModel;
+      inp.addEventListener("input", () => onModelChange(inp.value));
+      modelSlot.append(inp);
+    };
+    if (typeof ctx.components?.mountModelCombobox === "function") {
+      queueMount(
+        () => ctx.components.mountModelCombobox(modelSlot, {
+          value: draft.controllerModel,
+          connection: draft.controllerConnectionId ? { kind: "llm", id: draft.controllerConnectionId } : { kind: "llm" },
+          appearance: "standard",
+          placeholder: selectedConn?.model || "Use connection default",
+          browseHint: selectedConn?.model ? `Connection default: ${selectedConn.model}` : "Leave blank to use the active connection's default model.",
+          emptyMessage: "No models returned by this connection.",
+          disabled: !state?.permissions.generation,
+          onChange: onModelChange
+        }),
+        modelFallback
+      );
+    } else {
+      modelFallback();
+    }
+    modelField.append(modelSlot);
+    const row1 = el("div", "lmem-field-row");
+    row1.append(
+      renderNumberField("Temperature", draft.controllerTemperature, 0, 1.5, 0.05, false, (n) => {
+        draft.controllerTemperature = n;
+        scheduleAutoSave();
+      }),
+      renderNumberField("Timeout (seconds)", draft.controllerTimeoutSeconds, 15, 300, 5, true, (n) => {
+        draft.controllerTimeoutSeconds = n;
+        scheduleAutoSave();
       })
     );
     const testRow = el("div", "lmem-toolbar");
     testRow.append(
-      btn("Test Sidecar Connection", async () => {
-        testResult = null;
-        try {
-          const res = await request({
-            type: "test_controller",
-            requestId: createReqId(),
-            chatId: state?.activeChatId ?? null,
-            settings: draft
-          });
-          testResult = { ok: res.ok, message: `${res.message}${res.model ? ` (${res.model})` : ""}` };
-          render();
-        } catch (err) {
-          testResult = { ok: false, message: err instanceof Error ? err.message : String(err) };
-          render();
-        }
-      })
+      btn(
+        "Test Sidecar",
+        async () => {
+          testResult = null;
+          try {
+            const res = await request({
+              type: "test_controller",
+              requestId: createReqId(),
+              chatId: state?.activeChatId ?? null,
+              settings: draft
+            });
+            testResult = { ok: res.ok, message: `${res.message}${res.model ? ` (${res.model})` : ""}` };
+            render();
+          } catch (err) {
+            testResult = { ok: false, message: err instanceof Error ? err.message : String(err) };
+            render();
+          }
+        },
+        "default",
+        { small: true, icon: "zap" }
+      )
     );
     if (testResult) {
-      testRow.append(pill(testResult.ok ? "OK" : "Failed", testResult.ok ? "good" : "danger"), el("span", "lmem-hint", testResult.message));
+      testRow.append(pill(testResult.ok ? "Connected" : "Failed", testResult.ok ? "good" : "danger"), el("span", "lmem-hint", testResult.message));
     }
-    card1.append(testRow);
+    card1.append(
+      connField,
+      modelField,
+      row1,
+      renderSwitchControl("Disable Sidecar Reasoning", "Passes reasoning: off for fast, low-cost extraction calls.", draft.disableControllerReasoning, (v) => {
+        draft.disableControllerReasoning = v;
+        scheduleAutoSave();
+      }),
+      testRow
+    );
     view.append(card1);
     const card2 = el("div", "lmem-card");
     card2.append(el("span", "lmem-section-title", "Chronicle & Cache Tuning"));
-    const numField = (label, val, min, max, onSet) => {
-      const f = el("div", "lmem-field");
-      const inp = el("input", "lmem-input");
-      inp.type = "number";
-      inp.min = String(min);
-      inp.max = String(max);
-      inp.value = String(val);
-      inp.addEventListener("input", () => {
-        onSet(Number(inp.value));
-        markDirty();
-      });
-      f.append(el("label", "lmem-label", label), inp);
-      return f;
+    const presetRow = el("div", "lmem-preset-row");
+    const applyPreset = (label, patch, updateMode) => {
+      Object.assign(draft, patch);
+      if (updateMode && state?.activeChatId) {
+        send({ type: "set_update_policy", chatId: state.activeChatId, mode: updateMode, lagTurns: 0 });
+      }
+      scheduleAutoSave();
+      showNotice("info", `Applied "${label}" preset.`);
     };
+    const makePreset = (label, patch, mode) => {
+      const chip = el("button", "lmem-preset-chip", label);
+      chip.type = "button";
+      chip.addEventListener("click", () => applyPreset(label, patch, mode));
+      return chip;
+    };
+    presetRow.append(
+      makePreset("Balanced (Scene-Aware)", { verbatimTailMessages: 8, minChapterMessages: 8, maxChapterMessages: 16, sealOnSceneShifts: true, dynamicTokenBudget: 1400 }, "immediate"),
+      makePreset("40\u219220 Windowed", { verbatimTailMessages: 20, minChapterMessages: 20, maxChapterMessages: 20, sealOnSceneShifts: false, dynamicTokenBudget: 1600 }, "windowed"),
+      makePreset("Marathon (1,000+ Turns)", { verbatimTailMessages: 10, minChapterMessages: 12, maxChapterMessages: 20, chaptersPerArc: 4, arcsPerVolume: 3, sealOnSceneShifts: true }),
+      makePreset("Tight Context", { verbatimTailMessages: 6, minChapterMessages: 6, maxChapterMessages: 10, dynamicTokenBudget: 900 })
+    );
+    card2.append(presetRow);
     const windowPreview = el("div", "lmem-hint");
     const refreshWindowPreview = () => {
       const minC = Math.max(4, Math.round(draft.minChapterMessages || 4));
       const maxC = Math.max(minC, Math.round(draft.maxChapterMessages || minC));
       const tail = Math.max(2, Math.round(draft.verbatimTailMessages || 2));
       const batchLabel = minC === maxC ? `${maxC}` : `${minC}\u2013${maxC}`;
-      windowPreview.textContent = `Seals oldest ${batchLabel} msgs once ${tail + maxC} uncovered msgs accumulate (keeps newest ${tail} verbatim).`;
+      windowPreview.textContent = `Window cadence: triggers at ${tail + maxC} uncovered msgs \u2192 seals oldest ${batchLabel}, keeps newest ${tail} verbatim.`;
     };
     refreshWindowPreview();
     const g1 = el("div", "lmem-field-row");
     g1.append(
-      numField("Verbatim Tail (msgs)", draft.verbatimTailMessages, 2, 80, (n) => {
+      renderNumberField("Verbatim Tail (msgs)", draft.verbatimTailMessages, 2, 80, 1, true, (n) => {
         draft.verbatimTailMessages = n;
         refreshWindowPreview();
+        scheduleAutoSave();
       }),
-      numField("Late-Tail Depth K", draft.lateTailDepth, 1, 10, (n) => draft.lateTailDepth = n)
+      renderNumberField("Late-Tail Depth K", draft.lateTailDepth, 1, 10, 1, true, (n) => {
+        draft.lateTailDepth = n;
+        scheduleAutoSave();
+      })
     );
     const g2 = el("div", "lmem-field-row");
     g2.append(
-      numField("Min Chapter (msgs)", draft.minChapterMessages, 4, 80, (n) => {
+      renderNumberField("Min Chapter (msgs)", draft.minChapterMessages, 4, 80, 1, true, (n) => {
         draft.minChapterMessages = n;
         refreshWindowPreview();
+        scheduleAutoSave();
       }),
-      numField("Max Chapter (msgs)", draft.maxChapterMessages, 4, 120, (n) => {
+      renderNumberField("Max Chapter (msgs)", draft.maxChapterMessages, 4, 120, 1, true, (n) => {
         draft.maxChapterMessages = n;
         refreshWindowPreview();
+        scheduleAutoSave();
       })
     );
     const g3 = el("div", "lmem-field-row");
     g3.append(
-      numField("Chapters per Arc", draft.chaptersPerArc, 2, 16, (n) => draft.chaptersPerArc = n),
-      numField("Arcs per Volume", draft.arcsPerVolume, 2, 12, (n) => draft.arcsPerVolume = n)
+      renderNumberField("Chapters per Arc", draft.chaptersPerArc, 2, 16, 1, true, (n) => {
+        draft.chaptersPerArc = n;
+        scheduleAutoSave();
+      }),
+      renderNumberField("Arcs per Volume", draft.arcsPerVolume, 2, 12, 1, true, (n) => {
+        draft.arcsPerVolume = n;
+        scheduleAutoSave();
+      })
     );
     const g4 = el("div", "lmem-field-row");
-    const roleSel = el("select", "lmem-select");
-    for (const [val, label] of [
-      ["system", "system (default)"],
-      ["assistant", "assistant (Anthropic-safe)"],
-      ["user", "user"]
-    ]) {
-      const opt = el("option", void 0, label);
-      opt.value = val;
-      if (draft.chronicleRole === val) opt.selected = true;
-      roleSel.append(opt);
+    const roleField = el("div", "lmem-field");
+    roleField.append(el("label", "lmem-label", "Spliced Chronicle Role"));
+    const roleSlot = el("div", "lmem-control-slot");
+    const roleOptions = [
+      { value: "system", label: "system", sublabel: "Default chronicle role" },
+      { value: "assistant", label: "assistant", sublabel: "Best for Anthropic / strict roles" },
+      { value: "user", label: "user", sublabel: "Alternative role" }
+    ];
+    const onRoleChange = (val) => {
+      draft.chronicleRole = val;
+      scheduleAutoSave();
+    };
+    const roleFallback = () => {
+      roleSlot.innerHTML = "";
+      const sel = el("select", "lmem-select");
+      for (const o of roleOptions) {
+        const opt = el("option", void 0, `${o.label} \u2014 ${o.sublabel ?? ""}`);
+        opt.value = o.value;
+        if (draft.chronicleRole === o.value) opt.selected = true;
+        sel.append(opt);
+      }
+      sel.addEventListener("change", () => onRoleChange(sel.value));
+      roleSlot.append(sel);
+    };
+    if (typeof ctx.components?.mountSelect === "function") {
+      queueMount(
+        () => ctx.components.mountSelect(roleSlot, { value: draft.chronicleRole, options: roleOptions, ariaLabel: "Spliced chronicle role", onChange: onRoleChange }),
+        roleFallback
+      );
+    } else {
+      roleFallback();
     }
-    roleSel.addEventListener("change", () => {
-      draft.chronicleRole = roleSel.value;
-      markDirty();
-    });
-    const fRole = el("div", "lmem-field");
-    fRole.append(el("label", "lmem-label", "Spliced Chronicle Role"), roleSel);
+    roleField.append(roleSlot);
     g4.append(
-      numField("Dynamic Token Budget", draft.dynamicTokenBudget, 300, 8e3, (n) => draft.dynamicTokenBudget = n),
-      fRole
+      renderNumberField("Dynamic Token Budget", draft.dynamicTokenBudget, 300, 8e3, 100, true, (n) => {
+        draft.dynamicTokenBudget = n;
+        scheduleAutoSave();
+      }),
+      roleField
     );
-    const placeSel = el("select", "lmem-select");
-    for (const [val, label] of [
-      ["late_tail", "Late Tail (Best KV Cache Hit Rate)"],
-      ["before_verbatim", "Before Verbatim History"],
-      ["system_top", "Top of System Prompt"]
-    ]) {
-      const opt = el("option", void 0, label);
-      opt.value = val;
-      if (draft.injectionPlacement === val) opt.selected = true;
-      placeSel.append(opt);
+    const placeField = el("div", "lmem-field");
+    placeField.append(el("label", "lmem-label", "Zone B Dynamic Recall Placement"));
+    const placeSlot = el("div", "lmem-control-slot");
+    const placeOptions = [
+      { value: "late_tail", label: "Late Tail (Recommended)", sublabel: "Maximum KV prefix cache hit rate" },
+      { value: "before_verbatim", label: "Before Verbatim History", sublabel: "Immediately after spliced chapters" },
+      { value: "system_top", label: "Top of System Prompt", sublabel: "Legacy placement" }
+    ];
+    const onPlaceChange = (val) => {
+      draft.injectionPlacement = val;
+      scheduleAutoSave();
+    };
+    const placeFallback = () => {
+      placeSlot.innerHTML = "";
+      const sel = el("select", "lmem-select");
+      for (const o of placeOptions) {
+        const opt = el("option", void 0, `${o.label} \u2014 ${o.sublabel ?? ""}`);
+        opt.value = o.value;
+        if (draft.injectionPlacement === o.value) opt.selected = true;
+        sel.append(opt);
+      }
+      sel.addEventListener("change", () => onPlaceChange(sel.value));
+      placeSlot.append(sel);
+    };
+    if (typeof ctx.components?.mountSelect === "function") {
+      queueMount(
+        () => ctx.components.mountSelect(placeSlot, { value: draft.injectionPlacement, options: placeOptions, ariaLabel: "Dynamic ledger placement", onChange: onPlaceChange }),
+        placeFallback
+      );
+    } else {
+      placeFallback();
     }
-    placeSel.addEventListener("change", () => {
-      draft.injectionPlacement = placeSel.value;
-      markDirty();
-    });
-    const fPlace = el("div", "lmem-field");
-    fPlace.append(el("label", "lmem-label", "Dynamic Ledger Placement"), placeSel);
+    placeField.append(placeSlot);
     card2.append(
-      fPlace,
+      placeField,
       g1,
       g2,
       windowPreview,
       g3,
       g4,
-      makeToggle("Seal on Scene Shifts", "Seal early at detected scene breaks inside Min\u2013Max. Turn off for exact fixed-size chapters.", draft.sealOnSceneShifts, (v) => {
+      renderSwitchControl("Seal on Scene Shifts", "Seals cleanly on detected scene breaks inside Min\u2013Max. Turn off for strict fixed-size windows.", draft.sealOnSceneShifts, (v) => {
         draft.sealOnSceneShifts = v;
+        scheduleAutoSave();
       }),
-      makeToggle("Strict Epistemic Isolation", "Omit active secrets when no knower is present in the scene.", draft.epistemicStrictMode, (v) => {
+      renderSwitchControl("Strict Epistemic Isolation", "Omits unpinned active secrets whenever no knower is present in the scene.", draft.epistemicStrictMode, (v) => {
         draft.epistemicStrictMode = v;
+        scheduleAutoSave();
       }),
-      makeToggle("Semantic Embedding Boost", "Use Lumiverse embeddings (if granted) to retrieve long-range callbacks.", draft.embeddingsEnabled, (v) => {
+      renderSwitchControl("Semantic Embedding Boost", "Uses Lumiverse embeddings (if granted) to boost long-range callback recall.", draft.embeddingsEnabled, (v) => {
         draft.embeddingsEnabled = v;
+        scheduleAutoSave();
       }),
-      makeToggle("LumiState / LumiMind Interop", "Share scene cast and open threads over lumi_state.v1.", draft.lumiStateInterop, (v) => {
+      renderSwitchControl("LumiState / LumiMind Interop", "Publishes lumi_state.v1 and consumes companion scene presence.", draft.lumiStateInterop, (v) => {
         draft.lumiStateInterop = v;
+        scheduleAutoSave();
       }),
-      makeToggle("Auto-Seal Chapters", "Automatically seal chapters at scene boundaries behind verbatim tail.", draft.autoSealChapters, (v) => {
+      renderSwitchControl("Auto-Seal Chapters", "Automatically seals older turns into delta chapters behind the verbatim tail.", draft.autoSealChapters, (v) => {
         draft.autoSealChapters = v;
+        scheduleAutoSave();
       }),
-      makeToggle("Auto-Consolidate Arcs", "Merge oldest chapters into an Arc while keeping active anchors verbatim.", draft.autoConsolidateArcs, (v) => {
+      renderSwitchControl("Auto-Consolidate Arcs", "Rolls up oldest chapters into an Arc while preserving active anchors verbatim.", draft.autoConsolidateArcs, (v) => {
         draft.autoConsolidateArcs = v;
+        scheduleAutoSave();
       }),
-      makeToggle("Auto-Consolidate Volumes", "Merge oldest arcs into a Volume for 1,000+ turn campaigns.", draft.autoConsolidateVolumes, (v) => {
+      renderSwitchControl("Auto-Consolidate Volumes", "Rolls up oldest arcs into a Volume for 1,000+ turn campaigns.", draft.autoConsolidateVolumes, (v) => {
         draft.autoConsolidateVolumes = v;
+        scheduleAutoSave();
       })
     );
     view.append(card2);
-    const saveRow = el("div", "lmem-toolbar");
-    saveRow.append(
-      btn(
-        "Save Settings",
-        async () => {
-          try {
-            const res = await request({
-              type: "save_settings",
-              requestId: createReqId(),
-              chatId: state?.activeChatId ?? null,
-              patch: draft
-            });
-            settingsDraft = { ...res.settings };
-            settingsDirty = false;
-            render();
-          } catch (err) {
-            showNotice("error", err instanceof Error ? err.message : String(err));
-          }
-        },
-        "primary"
-      )
-    );
-    view.append(saveRow);
     return view;
   }
   function render() {
+    const prevScrollTop = drawer.root.scrollTop;
+    destroyMountedComponents();
+    saveStatusNode = null;
+    ledgerListHost = null;
     root.innerHTML = "";
     root.append(renderHeader());
+    if (state?.busy.working && state.busy.phase) {
+      const live = el("div", "lmem-live-banner");
+      live.append(el("span", "lmem-pulse"), el("span", void 0, state.busy.phase));
+      root.append(live);
+    }
     if (notice) {
       const box = el("div", `lmem-notice lmem-notice-${notice.tone}`);
       box.append(el("span", "lmem-notice-dot"), el("span", void 0, notice.message));
@@ -1743,35 +2673,32 @@ ${c.summary}`)
     const tl = state?.timeline;
     if (!tl || !tl.active) {
       if (activeTab === "settings") {
-        const nav2 = el("div", "lmem-toolbar");
-        nav2.append(btn("\u2190 Back", () => {
+        const back = el("div", "lmem-toolbar");
+        back.append(btn("\u2190 Back", () => {
           activeTab = "chronicle";
           render();
-        }, "quiet", true));
-        root.append(nav2, renderSettingsView());
+        }, "quiet", { small: true }));
+        root.append(back, renderSettingsView());
       } else {
         root.append(renderActivationHero());
-        const foot = el("div", "lmem-toolbar");
-        foot.style.justifyContent = "center";
-        foot.append(btn("Configure Sidecar Settings", () => {
-          activeTab = "settings";
-          render();
-        }, "quiet", true));
-        root.append(foot);
       }
+      flushMounts();
+      drawer.root.scrollTop = prevScrollTop;
       return;
     }
-    const nav = el("div", "lmem-nav");
+    const nav = el("nav", "lmem-nav");
+    nav.setAttribute("aria-label", "LumiMemory views");
     const navItems = [
-      { id: "chronicle", label: "Chronicle" },
-      { id: "ledger", label: "Ledger" },
-      { id: "preview", label: "Preview" },
-      { id: "diagnostics", label: "Health" },
-      { id: "settings", label: "Settings" }
+      { id: "chronicle", label: "Chronicle", icon: "chronicle" },
+      { id: "ledger", label: "Ledger", icon: "ledger" },
+      { id: "preview", label: "Preview", icon: "preview" },
+      { id: "diagnostics", label: "Health", icon: "health" },
+      { id: "settings", label: "Settings", icon: "settings" }
     ];
     for (const item of navItems) {
-      const b = el("button", activeTab === item.id ? "lmem-nav-btn active" : "lmem-nav-btn", item.label);
+      const b = el("button", activeTab === item.id ? "lmem-nav-btn active" : "lmem-nav-btn");
       b.type = "button";
+      b.append(icon(item.icon, true), el("span", "lmem-nav-label", item.label));
       b.addEventListener("click", () => {
         activeTab = item.id;
         render();
@@ -1784,6 +2711,8 @@ ${c.summary}`)
     else if (activeTab === "preview") root.append(renderPreviewView());
     else if (activeTab === "diagnostics") root.append(renderDiagnosticsView());
     else root.append(renderSettingsView());
+    flushMounts();
+    drawer.root.scrollTop = prevScrollTop;
   }
   const unsubBackend = ctx.onBackendMessage((raw) => {
     const msg = raw;
@@ -1799,12 +2728,13 @@ ${c.summary}`)
     if (msg.type === "state") {
       if (state?.activeChatId !== msg.state.activeChatId) {
         previewData = null;
+        openChronicleIds.clear();
       }
       state = msg.state;
-      if (!settingsDraft || !settingsDirty) {
+      if (!settingsDraft || saveStatus === "saved") {
         settingsDraft = { ...msg.state.settings };
-        settingsDirty = false;
       }
+      updateBadge();
       render();
     } else if (msg.type === "notice") {
       showNotice(msg.tone, msg.message);
@@ -1836,6 +2766,8 @@ ${c.summary}`)
   });
   return () => {
     if (noticeTimer) clearTimeout(noticeTimer);
+    if (autoSaveTimer) clearTimeout(autoSaveTimer);
+    destroyMountedComponents();
     for (const req of pendingRequests.values()) {
       clearTimeout(req.timer);
       req.reject(new Error("LumiMemory closed."));
