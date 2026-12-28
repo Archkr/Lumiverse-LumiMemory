@@ -2550,7 +2550,7 @@ ${c.summary}`)
     card1.append(
       connField,
       modelField,
-      renderSwitchControl("Disable Sidecar Reasoning", "Keeps background memory extraction fast and low-cost.", draft.disableControllerReasoning, (v) => {
+      renderSwitchControl("Minimize Sidecar Thinking", "Turns thinking off, or uses low-effort adaptive thinking on models that require it (e.g. Claude).", draft.disableControllerReasoning, (v) => {
         draft.disableControllerReasoning = v;
         scheduleAutoSave();
       }),
@@ -2570,7 +2570,8 @@ ${c.summary}`)
         send({ type: "set_update_policy", chatId: state.activeChatId, mode: updateMode, lagTurns: 0 });
       }
       scheduleAutoSave();
-      showNotice("info", `Applied "${label}" starting preset.`);
+      render();
+      showNotice("info", `Applied "${label}" preset.`);
     };
     const makePreset = (label, patch, mode) => {
       const chip = el("button", "lmem-preset-chip", label);
@@ -2579,19 +2580,141 @@ ${c.summary}`)
       return chip;
     };
     presetRow.append(
-      makePreset("Scene-Aware", { verbatimTailMessages: 8, minChapterMessages: 8, maxChapterMessages: 16, sealOnSceneShifts: true, dynamicTokenBudget: 1400 }, "immediate"),
-      makePreset("Rolling Window (20/20)", { verbatimTailMessages: 20, minChapterMessages: 20, maxChapterMessages: 20, sealOnSceneShifts: false, dynamicTokenBudget: 1600 }, "windowed"),
-      makePreset("Marathon", { verbatimTailMessages: 10, minChapterMessages: 12, maxChapterMessages: 20, chaptersPerArc: 4, arcsPerVolume: 3, sealOnSceneShifts: true }),
-      makePreset("Small Context", { verbatimTailMessages: 6, minChapterMessages: 6, maxChapterMessages: 10, dynamicTokenBudget: 900 })
+      makePreset("40 / 20 Window", { verbatimTailMessages: 20, minChapterMessages: 20, maxChapterMessages: 20, sealOnSceneShifts: false, dynamicTokenBudget: 1600 }, "windowed"),
+      makePreset("24 / 16 Scene-Aware", { verbatimTailMessages: 8, minChapterMessages: 8, maxChapterMessages: 16, sealOnSceneShifts: true, dynamicTokenBudget: 1400 }, "immediate"),
+      makePreset("30 / 20 Marathon", { verbatimTailMessages: 10, minChapterMessages: 12, maxChapterMessages: 20, chaptersPerArc: 4, arcsPerVolume: 3, sealOnSceneShifts: true }),
+      makePreset("16 / 10 Tight", { verbatimTailMessages: 6, minChapterMessages: 6, maxChapterMessages: 10, dynamicTokenBudget: 900 })
     );
     card2.append(presetRow);
+    let currentTrigger = Math.max(6, draft.verbatimTailMessages + draft.maxChapterMessages);
+    const viz = el("div", "lmem-window-viz");
+    const vizBar = el("div", "lmem-window-bar");
+    const sealSeg = el("div", "lmem-window-seg seal");
+    const keepSeg = el("div", "lmem-window-seg keep");
+    vizBar.append(sealSeg, keepSeg);
+    const vizSummary = el("div", "lmem-window-summary");
+    viz.append(vizBar, vizSummary);
+    const refreshWindowViz = () => {
+      const tail = Math.max(2, Math.round(draft.verbatimTailMessages || 2));
+      const maxC = Math.max(4, Math.round(draft.maxChapterMessages || 4));
+      const minC = draft.sealOnSceneShifts ? Math.min(maxC, Math.max(4, Math.round(draft.minChapterMessages || 4))) : maxC;
+      const triggerMax = tail + maxC;
+      const triggerMin = tail + minC;
+      const sealLabel = minC === maxC ? `${maxC}` : `${minC}\u2013${maxC}`;
+      const triggerLabel = triggerMin === triggerMax ? `${triggerMax}` : `${triggerMin}\u2013${triggerMax}`;
+      sealSeg.style.flexGrow = String(maxC);
+      keepSeg.style.flexGrow = String(tail);
+      sealSeg.textContent = `Summarize oldest ${sealLabel}`;
+      keepSeg.textContent = `Keep newest ${tail}`;
+      vizSummary.innerHTML = "";
+      const add = (txt, bold = false) => {
+        vizSummary.append(bold ? el("strong", void 0, txt) : document.createTextNode(txt));
+      };
+      if (currentMode === "windowed") {
+        add("Zero sidecar calls until ");
+        add(`${triggerLabel} unsummarized messages`, true);
+        add(" accumulate \u2192 summarizes the ");
+        add(`oldest ${sealLabel}`, true);
+        add(" and leaves the ");
+        add(`newest ${tail}`, true);
+        add(" untouched.");
+      } else if (currentMode === "manual") {
+        add("Runs only when you click Sync. Summarizes the ");
+        add(`oldest ${sealLabel}`, true);
+        add(" and keeps the ");
+        add(`newest ${tail}`, true);
+        add(" untouched.");
+      } else if (currentMode === "lagged") {
+        add(`Extracts facts ${Math.max(1, tl?.updateLagTurns || 2)} turn(s) behind. Seals `);
+        add(`oldest ${sealLabel}`, true);
+        add(" once ");
+        add(`${triggerLabel} messages`, true);
+        add(" accumulate.");
+      } else {
+        add("Extracts facts after every reply. Seals ");
+        add(`oldest ${sealLabel}`, true);
+        add(" once ");
+        add(`${triggerLabel} messages`, true);
+        add(" accumulate (keeps ");
+        add(`newest ${tail}`, true);
+        add(" untouched).");
+      }
+    };
+    refreshWindowViz();
+    const primaryWindowRow = el("div", "lmem-field-row");
+    primaryWindowRow.append(
+      renderNumberField(
+        "Trigger at (messages)",
+        currentTrigger,
+        6,
+        200,
+        1,
+        true,
+        (n) => {
+          currentTrigger = Math.max(6, n);
+          if (draft.maxChapterMessages > currentTrigger - 2) {
+            draft.maxChapterMessages = Math.max(4, currentTrigger - 2);
+            if (!draft.sealOnSceneShifts || draft.minChapterMessages > draft.maxChapterMessages) {
+              draft.minChapterMessages = draft.maxChapterMessages;
+            }
+          }
+          draft.verbatimTailMessages = Math.max(2, currentTrigger - draft.maxChapterMessages);
+          refreshWindowViz();
+          scheduleAutoSave();
+        },
+        "Run chapter summary once this many unsummarized messages exist."
+      ),
+      renderNumberField(
+        "Summarize oldest (messages)",
+        draft.maxChapterMessages,
+        4,
+        120,
+        1,
+        true,
+        (n) => {
+          draft.maxChapterMessages = Math.max(4, n);
+          if (!draft.sealOnSceneShifts) {
+            draft.minChapterMessages = draft.maxChapterMessages;
+          } else if (draft.minChapterMessages > draft.maxChapterMessages) {
+            draft.minChapterMessages = draft.maxChapterMessages;
+          }
+          if (currentTrigger < draft.maxChapterMessages + 2) {
+            currentTrigger = draft.maxChapterMessages + 2;
+          }
+          draft.verbatimTailMessages = Math.max(2, currentTrigger - draft.maxChapterMessages);
+          refreshWindowViz();
+          scheduleAutoSave();
+        },
+        "How many of the oldest messages get compressed into a chapter."
+      )
+    );
+    card2.append(primaryWindowRow);
+    if (draft.sealOnSceneShifts) {
+      card2.append(
+        renderNumberField(
+          "Earliest scene-break size (min messages)",
+          draft.minChapterMessages,
+          4,
+          Math.max(4, draft.maxChapterMessages),
+          1,
+          true,
+          (n) => {
+            draft.minChapterMessages = Math.min(draft.maxChapterMessages, Math.max(4, n));
+            refreshWindowViz();
+            scheduleAutoSave();
+          },
+          "May seal early if a scene shift happens between this count and Summarize oldest."
+        )
+      );
+    }
+    card2.append(viz);
     const modeField = el("div", "lmem-field");
-    modeField.append(el("label", "lmem-label", "When should LumiMemory run?"));
+    modeField.append(el("label", "lmem-label", "When should background extraction run?"));
     const modeGrid = el("div", "lmem-mode-grid");
     const modeLabels = [
+      ["windowed", "Window Only"],
       ["immediate", "Every Reply"],
-      ["lagged", "Wait N Turns"],
-      ["windowed", "Full Window"],
+      ["lagged", "Delay N Turns"],
       ["manual", "Manual Only"]
     ];
     for (const [mode, label] of modeLabels) {
@@ -2614,7 +2737,7 @@ ${c.summary}`)
     if (tl && currentMode === "lagged") {
       card2.append(
         renderNumberField(
-          "Turns to wait behind latest reply",
+          "Delay behind latest reply (turns)",
           Math.max(1, tl.updateLagTurns || 2),
           1,
           20,
@@ -2623,153 +2746,14 @@ ${c.summary}`)
           (n) => {
             send({ type: "set_update_policy", chatId: tl.chatId, mode: "lagged", lagTurns: n });
           },
-          "Lets you swipe or edit recent replies freely before extraction runs."
-        )
-      );
-    }
-    const viz = el("div", "lmem-window-viz");
-    const vizBar = el("div", "lmem-window-bar");
-    const sealSeg = el("div", "lmem-window-seg seal");
-    const keepSeg = el("div", "lmem-window-seg keep");
-    vizBar.append(sealSeg, keepSeg);
-    const vizSummary = el("div", "lmem-window-summary");
-    viz.append(vizBar, vizSummary);
-    const refreshWindowViz = () => {
-      const tail = Math.max(2, Math.round(draft.verbatimTailMessages || 2));
-      const minC = Math.max(4, Math.round(draft.minChapterMessages || 4));
-      const maxC = draft.sealOnSceneShifts ? Math.max(minC, Math.round(draft.maxChapterMessages || minC)) : minC;
-      const triggerMin = tail + minC;
-      const triggerMax = tail + maxC;
-      const sealLabel = minC === maxC ? `${maxC}` : `${minC}\u2013${maxC}`;
-      const triggerLabel = triggerMin === triggerMax ? `${triggerMax}` : `${triggerMin}\u2013${triggerMax}`;
-      sealSeg.style.flexGrow = String(maxC);
-      keepSeg.style.flexGrow = String(tail);
-      sealSeg.textContent = `Summarize oldest ${sealLabel}`;
-      keepSeg.textContent = `Keep newest ${tail}`;
-      vizSummary.innerHTML = "";
-      const add = (txt, bold = false) => {
-        vizSummary.append(bold ? el("strong", void 0, txt) : document.createTextNode(txt));
-      };
-      if (currentMode === "windowed") {
-        add("Idle (0 sidecar calls) until ");
-        add(`${triggerLabel} unsummarized messages`, true);
-        add(" build up \u2192 summarizes & seals the ");
-        add(`oldest ${sealLabel}`, true);
-        add(", leaving the ");
-        add(`newest ${tail}`, true);
-        add(" word-for-word.");
-      } else if (currentMode === "manual") {
-        add("Runs only when you click Sync. Sealing summarizes the ");
-        add(`oldest ${sealLabel}`, true);
-        add(" while keeping the ");
-        add(`newest ${tail}`, true);
-        add(" untouched.");
-      } else if (currentMode === "lagged") {
-        add(`Extracts facts ${Math.max(1, tl?.updateLagTurns || 2)} turn(s) behind. Seals `);
-        add(`oldest ${sealLabel}`, true);
-        add(" once ");
-        add(`${triggerLabel} messages`, true);
-        add(" build up.");
-      } else {
-        add("Extracts facts after each reply. Seals ");
-        add(`oldest ${sealLabel}`, true);
-        add(" into a chapter once ");
-        add(`${triggerLabel} messages`, true);
-        add(" build up (keeps ");
-        add(`newest ${tail}`, true);
-        add(" word-for-word).");
-      }
-    };
-    refreshWindowViz();
-    const windowSteppers = el("div", "lmem-field-row");
-    if (!draft.sealOnSceneShifts) {
-      windowSteppers.append(
-        renderNumberField(
-          "Messages per chapter",
-          draft.maxChapterMessages,
-          4,
-          120,
-          1,
-          true,
-          (n) => {
-            draft.minChapterMessages = n;
-            draft.maxChapterMessages = n;
-            refreshWindowViz();
-            scheduleAutoSave();
-          },
-          "How many oldest messages get compressed each time."
-        ),
-        renderNumberField(
-          "Keep recent messages",
-          draft.verbatimTailMessages,
-          2,
-          80,
-          1,
-          true,
-          (n) => {
-            draft.verbatimTailMessages = n;
-            refreshWindowViz();
-            scheduleAutoSave();
-          },
-          "Always sent word-for-word to the AI."
-        )
-      );
-      card2.append(windowSteppers);
-    } else {
-      windowSteppers.append(
-        renderNumberField(
-          "Min chapter size",
-          draft.minChapterMessages,
-          4,
-          80,
-          1,
-          true,
-          (n) => {
-            draft.minChapterMessages = n;
-            if (draft.maxChapterMessages < n) draft.maxChapterMessages = n;
-            refreshWindowViz();
-            scheduleAutoSave();
-          },
-          "Earliest message count to seal on a scene break."
-        ),
-        renderNumberField(
-          "Max chapter size",
-          draft.maxChapterMessages,
-          4,
-          120,
-          1,
-          true,
-          (n) => {
-            draft.maxChapterMessages = Math.max(draft.minChapterMessages, n);
-            refreshWindowViz();
-            scheduleAutoSave();
-          },
-          "Force-seals if no scene break occurred."
-        )
-      );
-      card2.append(
-        windowSteppers,
-        renderNumberField(
-          "Keep recent messages",
-          draft.verbatimTailMessages,
-          2,
-          80,
-          1,
-          true,
-          (n) => {
-            draft.verbatimTailMessages = n;
-            refreshWindowViz();
-            scheduleAutoSave();
-          },
-          "Newest messages always kept word-for-word."
+          "Lets you swipe recent replies freely before facts are extracted."
         )
       );
     }
     card2.append(
-      viz,
       renderSwitchControl(
-        "Seal at scene breaks",
-        "Wait for a location/time/cast shift inside Min\u2013Max instead of cutting at a fixed message count.",
+        "Seal early at scene breaks",
+        "If on, may seal before Trigger count when location/time/cast shifts. Turn off for exact fixed windows (e.g. 40 / 20).",
         draft.sealOnSceneShifts,
         (v) => {
           draft.sealOnSceneShifts = v;

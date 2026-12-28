@@ -33,6 +33,18 @@ const VALID_EVENT_KINDS = new Set<LedgerEventKind>([
 ]);
 
 const rpmHistory = new Map<string, number[]>();
+/** Models/providers that reject `thinking.type.disabled` and require `effort: "low"` adaptive thinking. */
+const adaptiveLowEffortModels = new Set<string>();
+
+function isReasoningOffUnsupportedError(error: unknown): boolean {
+  const msg = error instanceof Error ? error.message : String(error);
+  const lower = msg.toLocaleLowerCase();
+  return (
+    lower.includes("thinking.type.disabled") ||
+    (lower.includes("thinking") && lower.includes("adaptive")) ||
+    (lower.includes("disabled") && lower.includes("not supported") && lower.includes("thinking"))
+  );
+}
 
 export function isAbortError(error: unknown): boolean {
   return Boolean(error && typeof error === "object" && "name" in error && (error as { name?: string }).name === "AbortError");
@@ -194,7 +206,8 @@ async function runStructuredQuietCall(input: {
   input.signal?.addEventListener("abort", onParentAbort, { once: true });
 
   try {
-    const response = await spindle.generate.quiet({
+    const modelKey = `${conn.provider ?? ""}:${conn.model ?? ""}`;
+    const makePayload = (reasoningOverride?: { source: "off" } | { source: "custom"; apiReasoning: true; effort: "low" }) => ({
       type: "quiet",
       messages: [
         { role: "system", content: input.systemPrompt },
@@ -211,12 +224,34 @@ async function runStructuredQuietCall(input: {
           parameters: input.schema,
         },
       ],
-      ...(input.settings.disableControllerReasoning ? { reasoning: { source: "off" as const } } : {}),
+      ...(reasoningOverride ? { reasoning: reasoningOverride } : {}),
       ...(conn.id ? { connection_id: conn.id } : {}),
       ...(input.chatId ? { chat_id: input.chatId } : {}),
       userId: input.userId,
       signal: timeoutCtrl.signal,
-    } as unknown as Parameters<typeof spindle.generate.quiet>[0]);
+    });
+
+    const initialReasoning = !input.settings.disableControllerReasoning
+      ? undefined
+      : adaptiveLowEffortModels.has(modelKey)
+        ? ({ source: "custom", apiReasoning: true, effort: "low" } as const)
+        : ({ source: "off" } as const);
+
+    let response: unknown;
+    try {
+      response = await spindle.generate.quiet(
+        makePayload(initialReasoning) as unknown as Parameters<typeof spindle.generate.quiet>[0],
+      );
+    } catch (firstErr) {
+      if (initialReasoning?.source === "off" && isReasoningOffUnsupportedError(firstErr)) {
+        adaptiveLowEffortModels.add(modelKey);
+        response = await spindle.generate.quiet(
+          makePayload({ source: "custom", apiReasoning: true, effort: "low" }) as unknown as Parameters<typeof spindle.generate.quiet>[0],
+        );
+      } else {
+        throw firstErr;
+      }
+    }
 
     const obj = asObject(response);
     const content = sanitizeControllerText(asText(obj.content));
