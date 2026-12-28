@@ -156,20 +156,20 @@ Because `dist/backend.js` and `dist/frontend.js` are bundled, no local build ste
 Click the **Guide** (`?`) button in the LumiMemory drawer header at any time to open the searchable multi-page documentation directly inside Lumiverse's native Guide viewer. Any error or notice banner shown below the header can be dismissed directly with its `x` button, and the sidebar icon displays a live status badge when pending messages or errors need attention.
 
 <details open>
-<summary><b>Chronicle</b>: live KPIs, active scene, verbatim anchors, and timeline</summary>
+<summary><b>Chronicle</b>: window progress strip, Story Chronicle timeline, and collapsible Active Scene</summary>
 
-- Live KPI strip showing **KV Cache**, **Saved**, **Anchors**, and **Pending** counts with progress meters.
-- **Active Scene** card (location, time cue, present cast, mood) with one-click manual editing.
-- **Verbatim Anchors** list (`vow`, `nickname`, `injury`, `item`, `hook`, `quote`) with **Add Anchor**, Pin, Resolve, and Edit actions.
-- **Story Chronicle** timeline showing your clickable active schedule summary, manual **Seal Chapter** and **Roll Up Arc** buttons, and collapsible **Volumes**, **Arcs**, and **Chapters** with token savings (`raw -> compressed`), seal reason tags (`scene break` / `window_cap` / `manual`), inline editing, locking, and unpacking.
+- Compact window progress strip showing unsummarized message progress toward your next chapter trigger, live cache/savings pills when active, and a clickable schedule shortcut to Settings.
+- **Story Chronicle** front and center: manual **Seal Chapter** and **Roll Up Arc** buttons, plus collapsible **Volumes**, **Arcs**, and **Chapters** with token savings (`raw -> compressed`), seal reason tags (`scene break` / `window_cap` / `manual`), inline editing, locking, and unpacking.
+- Compact **Active Scene** footer (collapsed by default) showing location and present cast count at a glance, expandable to view or edit full scene details.
 
 </details>
 
 <details>
-<summary><b>Ledger</b>: searchable Facts, Threads, Epistemic Secrets &amp; Relations</summary>
+<summary><b>Ledger</b>: searchable Facts, Threads, Verbatim Anchors, Epistemic Secrets &amp; Relations</summary>
 
-- Sub-tabs for **Facts**, **Threads**, **Secrets**, and **Relations** with instant live search and a **Closed** toggle.
+- Sub-tabs for **Facts**, **Threads**, **Anchors**, **Secrets**, and **Relations** with instant live search and a **Closed** toggle.
 - Full CRUD modals to add, edit, pin, lock, resolve, reopen, reveal, or delete entries.
+- **Anchors** store exact vows, nicknames, injuries, items, hooks, and quotes that survive **Chapter -> Arc -> Volume** rollups verbatim.
 - **Secrets** render an **Epistemic Guard** card displaying **Known by**, **Hidden from**, and **False beliefs** clearly.
 - Source provenance tags (`msg #14`) and expandable source excerpts show where each entry originated.
 

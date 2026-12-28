@@ -563,10 +563,50 @@ export const LUMI_MEMORY_CSS = `
 .lmem-epistemic-dot.false { background: var(--lmem-accent); }
 .lmem-epistemic-label { font-size: 9.5px; font-weight: 750; text-transform: uppercase; letter-spacing: .04em; color: var(--lmem-muted); }
 
+/* Compact Window Progress Strip & Scene Footer */
+.lmem-strip {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 9px 11px;
+  border: 1px solid var(--lmem-line);
+  border-radius: var(--lmem-radius);
+  background: var(--lmem-panel);
+  min-width: 0;
+}
+.lmem-strip-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.lmem-strip-count {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--lmem-text);
+  font-variant-numeric: tabular-nums;
+}
+.lmem-scene-summary-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1;
+}
+.lmem-scene-preview {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+  color: var(--lmem-dim);
+}
+
 /* Search & Subnav */
 .lmem-subnav {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  display: flex;
+  flex-wrap: wrap;
   gap: 3px;
   padding: 3px;
   border: 1px solid var(--lmem-line);
@@ -575,19 +615,18 @@ export const LUMI_MEMORY_CSS = `
 }
 .lmem-subnav-btn {
   appearance: none;
-  padding: 5px 4px;
+  flex: 1 1 auto;
+  padding: 5px 7px;
   border-radius: 6px;
   border: 0;
   background: transparent;
   color: var(--lmem-muted);
-  font-size: 10.5px;
+  font-size: 10px;
   font-weight: 650;
   cursor: pointer;
   transition: all var(--lmem-transition);
   text-align: center;
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 .lmem-subnav-btn:hover { color: var(--lmem-text); background: var(--lmem-fill-hover); }
 .lmem-subnav-btn.active { color: var(--lmem-accent); background: var(--lmem-raised); box-shadow: 0 1px 3px rgba(0,0,0,.15); }
