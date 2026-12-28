@@ -12,6 +12,7 @@ import type {
   PromptCompilationPreview,
   SelectedRecallDebug,
   VerbatimAnchor,
+  VolumeRecord,
 } from "./types";
 
 export interface PromptCompilerInput {
@@ -52,6 +53,10 @@ function isChatHistoryMessage(msg: LlmMessageDTO): boolean {
   return Boolean(msg.__isChatHistory) || typeof msg.sourceMessageId === "string";
 }
 
+export function renderVolumeBlock(volume: VolumeRecord, header: string): string {
+  return `${header} Volume ${volume.number}: ${volume.title}\n${volume.summary}`;
+}
+
 /**
  * Deterministic, byte-stable rendering for a sealed Arc.
  * Never depends on dynamic timestamps or later state so KV cache stays intact.
@@ -68,8 +73,13 @@ export function renderChapterBlock(chapter: ChapterRecord, header: string): stri
   return `${header} Chapter ${chapter.number}: ${chapter.title}\n${chapter.deltaSummary}`;
 }
 
-export function chronicleSignatureFor(timeline: Pick<LedgerTimelineV1, "arcs" | "chapters">): string {
-  const arcSig = [...timeline.arcs]
+export function chronicleSignatureFor(timeline: Pick<LedgerTimelineV1, "volumes" | "arcs" | "chapters">): string {
+  const volSig = [...(timeline.volumes ?? [])]
+    .sort((a, b) => a.number - b.number)
+    .map((v) => `V${v.number}:${stableHash(v.title + "\n" + v.summary)}`)
+    .join("|");
+  const arcSig = timeline.arcs
+    .filter((a) => !a.consolidatedIntoVolumeId)
     .sort((a, b) => a.number - b.number)
     .map((a) => `A${a.number}:${stableHash(a.title + "\n" + a.summary)}`)
     .join("|");
@@ -78,7 +88,7 @@ export function chronicleSignatureFor(timeline: Pick<LedgerTimelineV1, "arcs" | 
     .sort((a, b) => a.number - b.number)
     .map((c) => `C${c.number}:${stableHash(c.title + "\n" + c.deltaSummary)}`)
     .join("|");
-  return stableHash(`${arcSig}##${chapSig}`);
+  return stableHash(`${volSig}##${arcSig}##${chapSig}`);
 }
 
 function tokenizeWords(text: string): Set<string> {
@@ -432,86 +442,181 @@ export function compilePrompt(input: PromptCompilerInput): CompiledPromptOutput 
   const { messages, timeline, settings } = input;
   const chronicleSig = chronicleSignatureFor(timeline);
 
-  // Build lookup: sourceMessageId -> Arc (preferred) or unconsolidated Chapter.
-  const arcByMessageId = new Map<string, ArcRecord>();
-  for (const arc of [...timeline.arcs].sort((a, b) => a.number - b.number)) {
-    for (const msgId of arc.sourceMessageIds) {
-      arcByMessageId.set(msgId, arc);
-    }
+  // Build ordered active Chronicle entries (Volumes > unconsolidated Arcs > unconsolidated Chapters)
+  // plus sourceMessageId -> entry coverage set. Ordering by startMessageIndex/endMessageIndex guarantees
+  // that even when the Lumiverse host clips older chat messages from `messages`, every sealed Volume,
+  // Arc, and Chapter is still flushed in exact chronological position before the first surviving turn!
+  type ChronicleSlot = {
+    tier: "volume" | "arc" | "chapter";
+    id: string;
+    number: number;
+    title: string;
+    summary: string;
+    content: string;
+    label: string;
+    startIdx: number;
+    endIdx: number;
+    tokens: number;
+    emitted: boolean;
+  };
+
+  const activeVolumes = [...(timeline.volumes ?? [])].sort((a, b) => a.number - b.number);
+  const activeArcs = timeline.arcs.filter((a) => !a.consolidatedIntoVolumeId).sort((a, b) => a.number - b.number);
+  const activeChapters = timeline.chapters.filter((c) => !c.consolidatedIntoArcId).sort((a, b) => a.number - b.number);
+
+  const coveredMessageIds = new Set<string>();
+  const slots: ChronicleSlot[] = [];
+
+  for (const vol of activeVolumes) {
+    for (const id of vol.sourceMessageIds) coveredMessageIds.add(id);
+    const content = renderVolumeBlock(vol, settings.chronicleBlockHeader);
+    slots.push({
+      tier: "volume",
+      id: vol.id,
+      number: vol.number,
+      title: vol.title,
+      summary: vol.summary,
+      content,
+      label: `LumiMemory — Volume ${vol.number}: ${vol.title}`,
+      startIdx: vol.startMessageIndex,
+      endIdx: vol.endMessageIndex,
+      tokens: estimateTokens(content),
+      emitted: false,
+    });
   }
 
-  const chapterByMessageId = new Map<string, ChapterRecord>();
-  for (const chapter of [...timeline.chapters].sort((a, b) => a.number - b.number)) {
-    if (chapter.consolidatedIntoArcId) continue;
-    for (const msgId of chapter.sourceMessageIds) {
-      if (!arcByMessageId.has(msgId)) chapterByMessageId.set(msgId, chapter);
-    }
+  for (const arc of activeArcs) {
+    for (const id of arc.sourceMessageIds) coveredMessageIds.add(id);
+    const content = renderArcBlock(arc, settings.chronicleBlockHeader);
+    slots.push({
+      tier: "arc",
+      id: arc.id,
+      number: arc.number,
+      title: arc.title,
+      summary: arc.summary,
+      content,
+      label: `LumiMemory — Arc ${arc.number}: ${arc.title}`,
+      startIdx: arc.startMessageIndex,
+      endIdx: arc.endMessageIndex,
+      tokens: estimateTokens(content),
+      emitted: false,
+    });
   }
 
-  // Zone A: Splice-in-place pass.
+  for (const ch of activeChapters) {
+    for (const id of ch.sourceMessageIds) coveredMessageIds.add(id);
+    const content = renderChapterBlock(ch, settings.chronicleBlockHeader);
+    slots.push({
+      tier: "chapter",
+      id: ch.id,
+      number: ch.number,
+      title: ch.title,
+      summary: ch.deltaSummary,
+      content,
+      label: `LumiMemory — Chapter ${ch.number}: ${ch.title}`,
+      startIdx: ch.startMessageIndex,
+      endIdx: ch.endMessageIndex,
+      tokens: estimateTokens(content),
+      emitted: false,
+    });
+  }
+
+  slots.sort((a, b) => a.startIdx - b.startIdx || a.endIdx - b.endIdx);
+
+  // Zone A: Splice-in-place pass (handles both visible and host-clipped older turns!).
   const splicedMessages: LlmMessageDTO[] = [];
   const breakdown: InterceptorBreakdownEntryDTO[] = [];
-  const emittedArcIds = new Set<string>();
-  const emittedChapterIds = new Set<string>();
+  const splicedVolumes: PromptCompilationPreview["splicedVolumes"] = [];
   const splicedArcs: PromptCompilationPreview["splicedArcs"] = [];
   const splicedChapters: PromptCompilationPreview["splicedChapters"] = [];
 
   let rawHistoryTokens = 0;
   let compiledChronicleTokens = 0;
   let firstVerbatimIndex: number | null = null;
+  let histEnd = -1;
   const verbatimHistoryIndices: number[] = [];
 
+  const flushSlotsBefore = (insertPos: number, beforeChatIdx: number): void => {
+    const toInsert: Array<{ msg: LlmMessageDTO; slot: ChronicleSlot }> = [];
+    for (const slot of slots) {
+      if (slot.emitted || slot.endIdx >= beforeChatIdx) continue;
+      slot.emitted = true;
+      compiledChronicleTokens += slot.tokens;
+      const msg = {
+        role: settings.chronicleRole,
+        content: slot.content,
+        __lumimemoryChronicle: slot.label,
+      } as LlmMessageDTO;
+      toInsert.push({ msg, slot });
+      if (slot.tier === "volume") {
+        splicedVolumes.push({ id: slot.id, number: slot.number, title: slot.title, summary: slot.summary, tokens: slot.tokens });
+      } else if (slot.tier === "arc") {
+        splicedArcs.push({ id: slot.id, number: slot.number, title: slot.title, summary: slot.summary, tokens: slot.tokens });
+      } else {
+        splicedChapters.push({ id: slot.id, number: slot.number, title: slot.title, summary: slot.summary, tokens: slot.tokens });
+      }
+    }
+    if (toInsert.length === 0) return;
+    // Shift existing breakdown/verbatim indices at or after insertPos if inserting mid-stream.
+    for (const entry of breakdown) {
+      if (entry.messageIndex >= insertPos) entry.messageIndex += toInsert.length;
+    }
+    if (firstVerbatimIndex !== null && firstVerbatimIndex >= insertPos) {
+      firstVerbatimIndex += toInsert.length;
+    }
+    for (let i = 0; i < verbatimHistoryIndices.length; i += 1) {
+      if (verbatimHistoryIndices[i] >= insertPos) verbatimHistoryIndices[i] += toInsert.length;
+    }
+    splicedMessages.splice(insertPos, 0, ...toInsert.map((item) => item.msg));
+    for (let i = 0; i < toInsert.length; i += 1) {
+      breakdown.push({ messageIndex: insertPos + i, name: toInsert[i].slot.label });
+    }
+  };
+
+  let fallbackSeqIdx = 0;
   for (const msg of messages) {
     const isHistory = isChatHistoryMessage(msg);
-    if (isHistory) {
-      rawHistoryTokens += estimateTokens(messageText(msg));
+    if (!isHistory) {
+      splicedMessages.push(msg);
+      continue;
     }
+    rawHistoryTokens += estimateTokens(messageText(msg));
+    const msgIdx = typeof msg.sourceIndexInChat === "number" ? msg.sourceIndexInChat : fallbackSeqIdx;
+    fallbackSeqIdx = msgIdx + 1;
+
+    flushSlotsBefore(splicedMessages.length, msgIdx);
 
     const srcId = msg.sourceMessageId;
-    if (isHistory && srcId) {
-      const arc = arcByMessageId.get(srcId);
-      if (arc) {
-        if (!emittedArcIds.has(arc.id)) {
-          emittedArcIds.add(arc.id);
-          const content = renderArcBlock(arc, settings.chronicleBlockHeader);
-          const tokens = estimateTokens(content);
-          compiledChronicleTokens += tokens;
-          const insertIdx = splicedMessages.length;
-          splicedMessages.push({ role: "system", content });
-          breakdown.push({ messageIndex: insertIdx, name: `LumiMemory — Arc ${arc.number}: ${arc.title}` });
-          splicedArcs.push({ id: arc.id, number: arc.number, title: arc.title, summary: arc.summary, tokens });
-        }
-        continue;
-      }
-
-      const chapter = chapterByMessageId.get(srcId);
-      if (chapter) {
-        if (!emittedChapterIds.has(chapter.id)) {
-          emittedChapterIds.add(chapter.id);
-          const content = renderChapterBlock(chapter, settings.chronicleBlockHeader);
-          const tokens = estimateTokens(content);
-          compiledChronicleTokens += tokens;
-          const insertIdx = splicedMessages.length;
-          splicedMessages.push({ role: "system", content });
-          breakdown.push({ messageIndex: insertIdx, name: `LumiMemory — Chapter ${chapter.number}: ${chapter.title}` });
-          splicedChapters.push({
-            id: chapter.id,
-            number: chapter.number,
-            title: chapter.title,
-            summary: chapter.deltaSummary,
-            tokens,
-          });
-        }
-        continue;
-      }
+    if (srcId && coveredMessageIds.has(srcId)) {
+      histEnd = splicedMessages.length;
+      continue;
     }
 
     const nextIdx = splicedMessages.length;
     splicedMessages.push(msg);
-    if (isHistory) {
-      if (firstVerbatimIndex === null) firstVerbatimIndex = nextIdx;
-      verbatimHistoryIndices.push(nextIdx);
-    }
+    if (firstVerbatimIndex === null) firstVerbatimIndex = nextIdx;
+    verbatimHistoryIndices.push(nextIdx);
+    histEnd = splicedMessages.length;
+  }
+
+  // Flush any remaining sealed entries (e.g., if host clipped ALL history or trailing entries).
+  let leadingSysEnd = 0;
+  while (
+    leadingSysEnd < splicedMessages.length &&
+    splicedMessages[leadingSysEnd].role === "system" &&
+    !isChatHistoryMessage(splicedMessages[leadingSysEnd])
+  ) {
+    leadingSysEnd += 1;
+  }
+  flushSlotsBefore(histEnd < 0 ? leadingSysEnd : histEnd, Number.POSITIVE_INFINITY);
+
+  // Also include rawTokens from host-clipped covered volumes/arcs/chapters so compression telemetry stays honest.
+  if (rawHistoryTokens < compiledChronicleTokens) {
+    const coveredRaw =
+      activeVolumes.reduce((s, v) => s + v.rawTokens, 0) +
+      activeArcs.reduce((s, a) => s + a.rawTokens, 0) +
+      activeChapters.reduce((s, c) => s + c.rawTokens, 0);
+    rawHistoryTokens = Math.max(rawHistoryTokens, coveredRaw);
   }
 
   // Recent verbatim messages used to drive dynamic scene/lexical scoring.
@@ -615,6 +720,7 @@ export function compilePrompt(input: PromptCompilerInput): CompiledPromptOutput 
       : timeline.paused
         ? "LumiMemory is paused for this chat."
         : null,
+    splicedVolumes,
     splicedArcs,
     splicedChapters,
     dynamicBlock: dynamic.blockText,

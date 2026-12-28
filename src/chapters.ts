@@ -7,6 +7,7 @@ import type {
   LedgerTimelineV1,
   LumiMemorySettings,
   VerbatimAnchor,
+  VolumeRecord,
 } from "./types";
 
 export interface SealCandidate {
@@ -21,8 +22,16 @@ export interface ArcCandidate {
   preservedAnchors: VerbatimAnchor[];
 }
 
-export function coveredMessageIdSet(timeline: Pick<LedgerTimelineV1, "chapters" | "arcs">): Set<string> {
+export interface VolumeCandidate {
+  arcs: ArcRecord[];
+  preservedAnchors: VerbatimAnchor[];
+}
+
+export function coveredMessageIdSet(timeline: Pick<LedgerTimelineV1, "chapters" | "arcs" | "volumes">): Set<string> {
   const covered = new Set<string>();
+  for (const vol of timeline.volumes ?? []) {
+    for (const id of vol.sourceMessageIds) covered.add(id);
+  }
   for (const arc of timeline.arcs) {
     for (const id of arc.sourceMessageIds) covered.add(id);
   }
@@ -30,6 +39,12 @@ export function coveredMessageIdSet(timeline: Pick<LedgerTimelineV1, "chapters" 
     for (const id of chapter.sourceMessageIds) covered.add(id);
   }
   return covered;
+}
+
+export function unconsolidatedArcs(timeline: Pick<LedgerTimelineV1, "arcs">): ArcRecord[] {
+  return timeline.arcs
+    .filter((arc) => !arc.consolidatedIntoVolumeId)
+    .sort((a, b) => a.number - b.number);
 }
 
 export function unconsolidatedChapters(timeline: Pick<LedgerTimelineV1, "chapters">): ChapterRecord[] {
@@ -206,6 +221,7 @@ export function buildArcRecord(input: {
     entities,
     rawTokens,
     compressedTokens: estimateTokens(summary),
+    consolidatedIntoVolumeId: null,
     locked: false,
     createdAt: now,
     updatedAt: now,
@@ -219,4 +235,64 @@ export function buildArcRecord(input: {
     }
   }
   return arc;
+}
+
+export function selectVolumeCandidate(
+  timeline: LedgerTimelineV1,
+  settings: LumiMemorySettings,
+  options?: { forceManual?: boolean },
+): VolumeCandidate | null {
+  const open = unconsolidatedArcs(timeline);
+  const minNeeded = options?.forceManual ? 2 : settings.arcsPerVolume;
+  if (open.length < minNeeded) return null;
+
+  const batch = open.slice(0, options?.forceManual ? Math.min(open.length, settings.arcsPerVolume) : settings.arcsPerVolume);
+  const anchorIdSet = new Set(batch.flatMap((a) => a.preservedAnchorIds));
+  const preservedAnchors = Object.values(timeline.reduced.anchors).filter(
+    (anchor) => anchor.status === "active" && anchorIdSet.has(anchor.id),
+  );
+  return { arcs: batch, preservedAnchors };
+}
+
+export function buildVolumeRecord(input: {
+  timeline: LedgerTimelineV1;
+  candidate: VolumeCandidate;
+  title: string;
+  summary: string;
+}): VolumeRecord {
+  const { timeline, candidate } = input;
+  const now = Date.now();
+  const nextNumber = (timeline.volumes ?? []).reduce((max, v) => Math.max(max, v.number), 0) + 1;
+  const summary = input.summary.trim();
+  const sourceMessageIds = candidate.arcs.flatMap((a) => a.sourceMessageIds);
+  const rawTokens = candidate.arcs.reduce((sum, a) => sum + a.rawTokens, 0);
+  const entities = uniqueStrings(candidate.arcs.flatMap((a) => a.entities));
+  const preservedAnchorIds = candidate.preservedAnchors.map((a) => a.id);
+
+  const volume: VolumeRecord = {
+    id: `vol:${nextNumber}:${now.toString(36)}`,
+    number: nextNumber,
+    title: input.title.trim() || `Volume ${nextNumber}`,
+    summary,
+    arcIds: candidate.arcs.map((a) => a.id),
+    sourceMessageIds,
+    startMessageIndex: Math.min(...candidate.arcs.map((a) => a.startMessageIndex)),
+    endMessageIndex: Math.max(...candidate.arcs.map((a) => a.endMessageIndex)),
+    preservedAnchorIds,
+    entities,
+    rawTokens,
+    compressedTokens: estimateTokens(summary),
+    locked: false,
+    createdAt: now,
+    updatedAt: now,
+  };
+
+  const arcIdSet = new Set(volume.arcIds);
+  for (const arc of timeline.arcs) {
+    if (arcIdSet.has(arc.id)) {
+      arc.consolidatedIntoVolumeId = volume.id;
+      arc.updatedAt = now;
+    }
+  }
+  return volume;
 }

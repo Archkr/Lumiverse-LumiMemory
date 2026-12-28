@@ -4,12 +4,15 @@ import type { LlmMessageDTO } from "lumiverse-spindle-types";
 import {
   buildArcRecord,
   buildChapterRecord,
+  buildVolumeRecord,
   selectArcCandidate,
   selectSealCandidate,
+  selectVolumeCandidate,
 } from "./chapters";
-import { compilePrompt, renderArcBlock, renderChapterBlock } from "./compiler";
+import { compilePrompt, renderArcBlock, renderChapterBlock, renderVolumeBlock } from "./compiler";
 import {
   consolidateArcWithController,
+  consolidateVolumeWithController,
   extractLedgerEvents,
   isAbortError,
   sealChapterWithController,
@@ -290,6 +293,15 @@ function publishRpcState(timeline: LedgerTimelineV1 | null): void {
   spindle.rpcPool.sync("state.current", makeMemoryLumiStateSnapshot(timeline), { requires: [] });
 }
 
+/** Notify LumiCache (if installed) that a planned chapter/arc/volume rollup intentionally shifted the prefix. */
+function bumpCacheEpoch(chatId: string): void {
+  try {
+    spindle.rpcPool.sync(`cache_epoch.${chatId}`, { epoch: `${Date.now()}` }, { requires: [] });
+  } catch {
+    // Best-effort interop signal.
+  }
+}
+
 async function buildFrontendState(
   userId: string,
   requestedChatId?: string | null,
@@ -393,6 +405,7 @@ async function reconcileChat(
     timeline.analyzedMessageHashes = {};
     timeline.chapters = timeline.chapters.filter((c) => c.locked);
     timeline.arcs = timeline.arcs.filter((a) => a.locked);
+    timeline.volumes = (timeline.volumes ?? []).filter((v) => v.locked);
     timeline.reduced = reduceLedger(timeline);
     timeline.revision += 1;
   }
@@ -511,6 +524,7 @@ async function reconcileChat(
         });
         timeline.chapters.push(chapter);
         timeline.revision += 1;
+        bumpCacheEpoch(chatId);
         await persistAndPublish(timeline, userId, false);
         if (options?.forceSeal) break;
       }
@@ -551,8 +565,49 @@ async function reconcileChat(
         });
         timeline.arcs.push(arc);
         timeline.revision += 1;
+        bumpCacheEpoch(chatId);
         await persistAndPublish(timeline, userId, false);
         if (options?.forceConsolidate) break;
+      }
+    }
+
+    // 4. Volume consolidation (3rd tier for marathon 1,000+ turn campaigns, preserving active anchors).
+    if (settings.autoConsolidateVolumes) {
+      let guard = 0;
+      while (guard < 2) {
+        ctrl.signal.throwIfAborted();
+        const volCandidate = selectVolumeCandidate(timeline, settings);
+        if (!volCandidate) break;
+        guard += 1;
+        busyPhases.set(k, `Consolidating ${volCandidate.arcs.length} arcs into Volume…`);
+        await sendState(userId, chatId);
+
+        const { result, run } = await consolidateVolumeWithController({
+          userId,
+          chatId,
+          timeline,
+          candidate: volCandidate,
+          settings,
+          fallbackConnectionId,
+          signal: ctrl.signal,
+        });
+        pushRun(userId, run);
+        if (!run.ok || !result) {
+          timeline.health = "error";
+          timeline.error = run.error ?? "Volume consolidation failed.";
+          await persistAndPublish(timeline, userId);
+          return;
+        }
+        const volume = buildVolumeRecord({
+          timeline,
+          candidate: volCandidate,
+          title: result.title,
+          summary: result.summary,
+        });
+        timeline.volumes = [...(timeline.volumes ?? []), volume];
+        timeline.revision += 1;
+        bumpCacheEpoch(chatId);
+        await persistAndPublish(timeline, userId, false);
       }
     }
 
@@ -694,6 +749,7 @@ spindle.registerInterceptor(async (messages, context) => {
         rawHistoryTokens: compiled.preview.rawHistoryTokens,
         compiledChronicleTokens: compiled.preview.compiledChronicleTokens,
         dynamicRecallTokens: compiled.preview.dynamicTokens,
+        splicedVolumeCount: compiled.preview.splicedVolumes.length,
         splicedArcCount: compiled.preview.splicedArcs.length,
         splicedChapterCount: compiled.preview.splicedChapters.length,
         verbatimMessageCount: messages.filter((m) => m.__isChatHistory || typeof m.sourceMessageId === "string").length,
@@ -931,7 +987,22 @@ spindle.onFrontendMessage(async (payload, userId) => {
         userId,
       );
       let entryCount = 0;
-      for (const arc of [...timeline.arcs].sort((a, b) => a.number - b.number)) {
+      for (const vol of [...(timeline.volumes ?? [])].sort((a, b) => a.number - b.number)) {
+        await spindle.world_books.entries.create(
+          book.id,
+          {
+            comment: `Volume ${vol.number}: ${vol.title}`,
+            key: vol.entities.length > 0 ? vol.entities : [`volume ${vol.number}`],
+            content: renderVolumeBlock(vol, settings.chronicleBlockHeader),
+            constant: true,
+            disabled: false,
+            order_value: 50 + vol.number,
+          },
+          userId,
+        );
+        entryCount += 1;
+      }
+      for (const arc of timeline.arcs.filter((a) => !a.consolidatedIntoVolumeId).sort((a, b) => a.number - b.number)) {
         await spindle.world_books.entries.create(
           book.id,
           {

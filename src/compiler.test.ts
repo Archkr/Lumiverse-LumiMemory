@@ -1,6 +1,6 @@
 import type { LlmMessageDTO } from "lumiverse-spindle-types";
 import { describe, expect, it } from "vitest";
-import { buildArcRecord, buildChapterRecord, selectArcCandidate, selectSealCandidate } from "./chapters";
+import { buildArcRecord, buildChapterRecord, buildVolumeRecord, selectArcCandidate, selectSealCandidate, selectVolumeCandidate } from "./chapters";
 import { compilePrompt } from "./compiler";
 import {
   createTimeline,
@@ -343,5 +343,50 @@ describe("Two-Zone Cache-Native Prompt Compiler & Epistemic Isolation", () => {
     );
     const swipeReport = reconcileTimelineWithTranscript(timeline, swipedTranscript);
     expect(swipeReport.pendingMessages.map((m) => m.id)).toEqual(["t199"]);
+  });
+
+  it("flushes sealed Volumes, Arcs, and Chapters in chronological order even when the host clips older history", () => {
+    const timeline = createTimeline("chat-clipped");
+    timeline.active = true;
+    const settings = { ...DEFAULT_SETTINGS, chronicleRole: "assistant" as const, minChapterMessages: 4, maxChapterMessages: 4, verbatimTailMessages: 2, chaptersPerArc: 2, arcsPerVolume: 2 };
+    const msgs: ChatMessageLike[] = Array.from({ length: 24 }, (_, i) => ({
+      id: `m${i}`,
+      index_in_chat: i,
+      role: i % 2 === 0 ? "user" : "assistant",
+      name: i % 2 === 0 ? "Rowan" : "Elara",
+      content: `Turn ${i} narrative text.`,
+    }));
+
+    // Seal 4 chapters -> 2 arcs -> 1 volume covering messages 0..15, plus 1 unconsolidated chapter covering 16..19.
+    for (let i = 0; i < 5; i += 1) {
+      const cand = selectSealCandidate(timeline, msgs, settings);
+      expect(cand).not.toBeNull();
+      timeline.chapters.push(buildChapterRecord({ timeline, candidate: cand!, title: `Ch ${i + 1}`, deltaSummary: `Delta ${i + 1}`, entities: ["Rowan"] }));
+    }
+    for (let i = 0; i < 2; i += 1) {
+      const arcCand = selectArcCandidate(timeline, settings);
+      expect(arcCand).not.toBeNull();
+      timeline.arcs.push(buildArcRecord({ timeline, candidate: arcCand!, title: `Arc ${i + 1}`, summary: `Arc summary ${i + 1}` }));
+    }
+    const volCand = selectVolumeCandidate(timeline, settings);
+    expect(volCand).not.toBeNull();
+    timeline.volumes.push(buildVolumeRecord({ timeline, candidate: volCand!, title: "The First Saga", summary: "Volume 1 summary covering m0..m15." }));
+
+    // Simulate a small-context host that CLIPPED messages 0..19 completely, passing ONLY m20..m23!
+    const clippedPrompt = makeLlmHistory(msgs.slice(20));
+    const compiled = compilePrompt({ messages: clippedPrompt, timeline, settings });
+
+    expect(compiled.preview.splicedVolumes).toHaveLength(1);
+    expect(compiled.preview.splicedArcs).toHaveLength(0); // both arcs consolidated into Volume 1!
+    expect(compiled.preview.splicedChapters).toHaveLength(1); // Chapter 5 (m16..m19) still unconsolidated!
+
+    const volIdx = compiled.messages.findIndex((m) => typeof m.content === "string" && m.content.includes("Volume 1: The First Saga"));
+    const chapIdx = compiled.messages.findIndex((m) => typeof m.content === "string" && m.content.includes("Chapter 5: Ch 5"));
+    const firstTurnIdx = compiled.messages.findIndex((m) => m.sourceMessageId === "m20");
+
+    expect(volIdx).toBeGreaterThan(0);
+    expect(chapIdx).toBeGreaterThan(volIdx);
+    expect(firstTurnIdx).toBeGreaterThan(chapIdx);
+    expect(compiled.messages[volIdx].role).toBe("assistant");
   });
 });

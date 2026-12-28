@@ -198,6 +198,25 @@ export interface ArcRecord {
   entities: string[];
   rawTokens: number;
   compressedTokens: number;
+  consolidatedIntoVolumeId: string | null;
+  locked: boolean;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface VolumeRecord {
+  id: string;
+  number: number;
+  title: string;
+  summary: string;
+  arcIds: string[];
+  sourceMessageIds: string[];
+  startMessageIndex: number;
+  endMessageIndex: number;
+  preservedAnchorIds: string[];
+  entities: string[];
+  rawTokens: number;
+  compressedTokens: number;
   locked: boolean;
   createdAt: number;
   updatedAt: number;
@@ -227,6 +246,7 @@ export type CacheEventReason =
   | "cache_hit"
   | "chapter_sealed"
   | "arc_consolidated"
+  | "volume_consolidated"
   | "history_edited"
   | "prefix_changed";
 
@@ -241,6 +261,7 @@ export interface CacheTurnTelemetry {
   compiledChronicleTokens: number;
   dynamicRecallTokens: number;
   compressionRatio: number;
+  splicedVolumeCount: number;
   splicedArcCount: number;
   splicedChapterCount: number;
   verbatimMessageCount: number;
@@ -269,6 +290,7 @@ export interface LedgerTimelineV1 {
   analyzedMessageHashes: Record<string, string>;
   chapters: ChapterRecord[];
   arcs: ArcRecord[];
+  volumes: VolumeRecord[];
   embeddings: Record<string, EmbeddingRecord>;
   reduced: ReducedLedgerState;
   cache: CacheStabilitySummary;
@@ -290,11 +312,14 @@ export interface LumiMemorySettings {
   autoExtractEvents: boolean;
   autoSealChapters: boolean;
   autoConsolidateArcs: boolean;
+  autoConsolidateVolumes: boolean;
   extractionBatchSize: number;
   verbatimTailMessages: number;
   minChapterMessages: number;
   maxChapterMessages: number;
   chaptersPerArc: number;
+  arcsPerVolume: number;
+  chronicleRole: "system" | "assistant" | "user";
   injectionPlacement: InjectionPlacement;
   lateTailDepth: number;
   dynamicTokenBudget: number;
@@ -332,7 +357,7 @@ export interface ConnectionOption {
 
 export interface ControllerRunRecord {
   id: string;
-  operation: "extract" | "seal_chapter" | "consolidate_arc" | "test";
+  operation: "extract" | "seal_chapter" | "consolidate_arc" | "consolidate_volume" | "test";
   startedAt: number;
   durationMs: number;
   ok: boolean;
@@ -360,6 +385,7 @@ export interface PromptCompilationPreview {
   capturedAt: number;
   active: boolean;
   reason: string | null;
+  splicedVolumes: Array<{ id: string; number: number; title: string; summary: string; tokens: number }>;
   splicedArcs: Array<{ id: string; number: number; title: string; summary: string; tokens: number }>;
   splicedChapters: Array<{ id: string; number: number; title: string; summary: string; tokens: number }>;
   dynamicBlock: string | null;

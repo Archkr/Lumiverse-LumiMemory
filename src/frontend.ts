@@ -616,7 +616,7 @@ export function setup(ctx: SpindleFrontendContext): () => void {
       makeKpi("KV Cache Hit", tl.cache.totalTurns > 1 ? pct(tl.cache.hitRate) : "—", `${tl.cache.cacheHits}/${Math.max(0, tl.cache.totalTurns - 1)} turns`),
       makeKpi("Compression", lastTurn ? pct(lastTurn.compressionRatio) : "—", lastTurn ? `${lastTurn.compiledChronicleTokens + lastTurn.dynamicRecallTokens}t` : "No turns yet"),
       makeKpi("Anchors", String(activeAnchors.length), `${openThreads.length} open threads`),
-      makeKpi("Pending", String(tl.pendingMessageCount), `${tl.arcs.length}A · ${tl.chapters.length}C`),
+      makeKpi("Pending", String(tl.pendingMessageCount), `${(tl.volumes ?? []).length}V · ${tl.arcs.length}A · ${tl.chapters.length}C`),
     );
     view.append(kpis);
 
@@ -686,10 +686,25 @@ export function setup(ctx: SpindleFrontendContext): () => void {
     chronCard.append(chronHead);
 
     const openChapters = tl.chapters.filter((c) => !c.consolidatedIntoArcId).sort((a, b) => a.number - b.number);
-    const arcs = [...tl.arcs].sort((a, b) => a.number - b.number);
+    const arcs = tl.arcs.filter((a) => !a.consolidatedIntoVolumeId).sort((a, b) => a.number - b.number);
+    const volumes = [...(tl.volumes ?? [])].sort((a, b) => a.number - b.number);
 
-    if (arcs.length === 0 && openChapters.length === 0) {
+    if (volumes.length === 0 && arcs.length === 0 && openChapters.length === 0) {
       chronCard.append(el("div", "lmem-empty", "No chapters sealed yet. Chapters auto-seal on scene boundaries once enough turns accumulate behind the verbatim tail."));
+    }
+
+    for (const vol of volumes) {
+      const box = el("div", "lmem-item");
+      const head = el("div", "lmem-item-head");
+      head.append(el("div", "lmem-item-title", `Volume ${vol.number}: ${vol.title}`));
+      const meta = el("div", "lmem-item-meta");
+      meta.append(
+        pill(`${vol.arcIds.length} arcs`, "accent"),
+        pill(`${vol.rawTokens}t → ${vol.compressedTokens}t`, "good"),
+      );
+      if (vol.preservedAnchorIds.length > 0) meta.append(pill(`${vol.preservedAnchorIds.length} anchors kept`));
+      box.append(head, meta, el("div", "lmem-item-body", vol.summary));
+      chronCard.append(box);
     }
 
     for (const arc of arcs) {
@@ -946,11 +961,12 @@ export function setup(ctx: SpindleFrontendContext): () => void {
     view.append(summaryCard);
 
     const zoneA = el("div", "lmem-card");
-    zoneA.append(el("span", "lmem-section-title", `Zone A — Splice-in-Place Prefix (${p.splicedArcs.length} Arcs, ${p.splicedChapters.length} Chapters)`));
-    if (p.splicedArcs.length === 0 && p.splicedChapters.length === 0) {
-      zoneA.append(el("div", "lmem-hint", "No sealed chapters or arcs spliced yet; all chat messages pass verbatim."));
+    zoneA.append(el("span", "lmem-section-title", `Zone A — Splice-in-Place Prefix (${p.splicedVolumes.length} Volumes, ${p.splicedArcs.length} Arcs, ${p.splicedChapters.length} Chapters)`));
+    if (p.splicedVolumes.length === 0 && p.splicedArcs.length === 0 && p.splicedChapters.length === 0) {
+      zoneA.append(el("div", "lmem-hint", "No sealed chapters, arcs, or volumes spliced yet; all chat messages pass verbatim."));
     } else {
       const text = [
+        ...p.splicedVolumes.map((v) => `[Volume ${v.number}: ${v.title}] (${v.tokens}t)\n${v.summary}`),
         ...p.splicedArcs.map((a) => `[Arc ${a.number}: ${a.title}] (${a.tokens}t)\n${a.summary}`),
         ...p.splicedChapters.map((c) => `[Chapter ${c.number}: ${c.title}] (${c.tokens}t)\n${c.summary}`),
       ].join("\n\n");
@@ -1228,7 +1244,29 @@ export function setup(ctx: SpindleFrontendContext): () => void {
     const g3 = el("div", "lmem-field-row");
     g3.append(
       numField("Chapters per Arc", draft.chaptersPerArc, 2, 16, (n) => (draft.chaptersPerArc = n)),
+      numField("Arcs per Volume", draft.arcsPerVolume, 2, 12, (n) => (draft.arcsPerVolume = n)),
+    );
+    const g4 = el("div", "lmem-field-row");
+    const roleSel = el("select", "lmem-select");
+    for (const [val, label] of [
+      ["system", "system (default)"],
+      ["assistant", "assistant (Anthropic-safe)"],
+      ["user", "user"],
+    ] as const) {
+      const opt = el("option", undefined, label);
+      opt.value = val;
+      if (draft.chronicleRole === val) opt.selected = true;
+      roleSel.append(opt);
+    }
+    roleSel.addEventListener("change", () => {
+      draft.chronicleRole = roleSel.value as LumiMemorySettings["chronicleRole"];
+      markDirty();
+    });
+    const fRole = el("div", "lmem-field");
+    fRole.append(el("label", "lmem-label", "Spliced Chronicle Role"), roleSel);
+    g4.append(
       numField("Dynamic Token Budget", draft.dynamicTokenBudget, 300, 8000, (n) => (draft.dynamicTokenBudget = n)),
+      fRole,
     );
 
     const placeSel = el("select", "lmem-select");
@@ -1254,6 +1292,7 @@ export function setup(ctx: SpindleFrontendContext): () => void {
       g1,
       g2,
       g3,
+      g4,
       makeToggle("Strict Epistemic Isolation", "Omit active secrets when no knower is present in the scene.", draft.epistemicStrictMode, (v) => {
         draft.epistemicStrictMode = v;
       }),
@@ -1268,6 +1307,9 @@ export function setup(ctx: SpindleFrontendContext): () => void {
       }),
       makeToggle("Auto-Consolidate Arcs", "Merge oldest chapters into an Arc while keeping active anchors verbatim.", draft.autoConsolidateArcs, (v) => {
         draft.autoConsolidateArcs = v;
+      }),
+      makeToggle("Auto-Consolidate Volumes", "Merge oldest arcs into a Volume for 1,000+ turn campaigns.", draft.autoConsolidateVolumes, (v) => {
+        draft.autoConsolidateVolumes = v;
       }),
     );
     view.append(card2);

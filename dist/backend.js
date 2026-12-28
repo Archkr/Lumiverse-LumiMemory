@@ -15,11 +15,14 @@ var DEFAULT_SETTINGS = {
   autoExtractEvents: true,
   autoSealChapters: true,
   autoConsolidateArcs: true,
+  autoConsolidateVolumes: true,
   extractionBatchSize: 6,
   verbatimTailMessages: 8,
   minChapterMessages: 8,
   maxChapterMessages: 16,
   chaptersPerArc: 5,
+  arcsPerVolume: 4,
+  chronicleRole: "system",
   injectionPlacement: "late_tail",
   lateTailDepth: 2,
   dynamicTokenBudget: 1400,
@@ -109,11 +112,14 @@ function normalizeSettings(input) {
     autoExtractEvents: typeof raw.autoExtractEvents === "boolean" ? raw.autoExtractEvents : DEFAULT_SETTINGS.autoExtractEvents,
     autoSealChapters: typeof raw.autoSealChapters === "boolean" ? raw.autoSealChapters : DEFAULT_SETTINGS.autoSealChapters,
     autoConsolidateArcs: typeof raw.autoConsolidateArcs === "boolean" ? raw.autoConsolidateArcs : DEFAULT_SETTINGS.autoConsolidateArcs,
+    autoConsolidateVolumes: typeof raw.autoConsolidateVolumes === "boolean" ? raw.autoConsolidateVolumes : DEFAULT_SETTINGS.autoConsolidateVolumes,
     extractionBatchSize: Math.round(clampNumber(raw.extractionBatchSize, DEFAULT_SETTINGS.extractionBatchSize, 2, 20)),
     verbatimTailMessages: Math.round(clampNumber(raw.verbatimTailMessages, DEFAULT_SETTINGS.verbatimTailMessages, 2, 40)),
     minChapterMessages: minChapter,
     maxChapterMessages: maxChapter,
     chaptersPerArc: Math.round(clampNumber(raw.chaptersPerArc, DEFAULT_SETTINGS.chaptersPerArc, 2, 16)),
+    arcsPerVolume: Math.round(clampNumber(raw.arcsPerVolume, DEFAULT_SETTINGS.arcsPerVolume, 2, 12)),
+    chronicleRole: raw.chronicleRole === "system" || raw.chronicleRole === "assistant" || raw.chronicleRole === "user" ? raw.chronicleRole : DEFAULT_SETTINGS.chronicleRole,
     injectionPlacement: placement,
     lateTailDepth: Math.round(clampNumber(raw.lateTailDepth, DEFAULT_SETTINGS.lateTailDepth, 1, 10)),
     dynamicTokenBudget: Math.round(clampNumber(raw.dynamicTokenBudget, DEFAULT_SETTINGS.dynamicTokenBudget, 300, 8e3)),
@@ -177,6 +183,7 @@ function createTimeline(chatId) {
     analyzedMessageHashes: {},
     chapters: [],
     arcs: [],
+    volumes: [],
     embeddings: {},
     reduced: createEmptyReducedState(),
     cache: createEmptyCacheSummary(),
@@ -203,7 +210,11 @@ function normalizeTimeline(input, chatId) {
     manualOverrides: Array.isArray(raw.manualOverrides) ? raw.manualOverrides : [],
     analyzedMessageHashes: raw.analyzedMessageHashes && typeof raw.analyzedMessageHashes === "object" && !Array.isArray(raw.analyzedMessageHashes) ? { ...raw.analyzedMessageHashes } : {},
     chapters: Array.isArray(raw.chapters) ? raw.chapters : [],
-    arcs: Array.isArray(raw.arcs) ? raw.arcs : [],
+    arcs: Array.isArray(raw.arcs) ? raw.arcs.map((arc) => ({
+      ...arc,
+      consolidatedIntoVolumeId: arc.consolidatedIntoVolumeId ?? null
+    })) : [],
+    volumes: Array.isArray(raw.volumes) ? raw.volumes : [],
     embeddings: raw.embeddings && typeof raw.embeddings === "object" && !Array.isArray(raw.embeddings) ? { ...raw.embeddings } : {},
     cache: raw.cache && typeof raw.cache === "object" && !Array.isArray(raw.cache) ? { ...createEmptyCacheSummary(), ...raw.cache } : createEmptyCacheSummary(),
     health: raw.health === "inactive" || raw.health === "ready" || raw.health === "working" || raw.health === "waiting" || raw.health === "paused" || raw.health === "error" ? raw.health : raw.active ? raw.paused ? "paused" : "ready" : "inactive",
@@ -743,15 +754,26 @@ function reconcileTimelineWithTranscript(timeline, rawMessages) {
   });
   const invalidatedArcIds = [];
   if (invalidatedChapterSet.size > 0) {
+    const invalidatedArcSet = /* @__PURE__ */ new Set();
     timeline.arcs = timeline.arcs.filter((arc) => {
       if (arc.locked) return true;
       const broken = arc.chapterIds.some((cid) => invalidatedChapterSet.has(cid));
       if (broken) {
         invalidatedArcIds.push(arc.id);
+        invalidatedArcSet.add(arc.id);
         return false;
       }
       return true;
     });
+    if (invalidatedArcSet.size > 0) {
+      timeline.volumes = timeline.volumes.filter((vol) => vol.locked || !vol.arcIds.some((aid) => invalidatedArcSet.has(aid)));
+      const survivingVolIds = new Set(timeline.volumes.map((v) => v.id));
+      for (const arc of timeline.arcs) {
+        if (arc.consolidatedIntoVolumeId && !survivingVolIds.has(arc.consolidatedIntoVolumeId)) {
+          arc.consolidatedIntoVolumeId = null;
+        }
+      }
+    }
     const survivingArcIds = new Set(timeline.arcs.map((a) => a.id));
     for (const chapter of timeline.chapters) {
       if (chapter.consolidatedIntoArcId && !survivingArcIds.has(chapter.consolidatedIntoArcId)) {
@@ -809,6 +831,7 @@ function recordManualOverride(timeline, itemKind, itemId, op, data) {
 function recordCacheTurn(timeline, input) {
   const prevHash = timeline.cache.lastPrefixHash;
   const prevSig = timeline.cache.lastChronicleSignature;
+  const volCount = input.splicedVolumeCount ?? 0;
   let reason;
   if (input.reasonOverride) {
     reason = input.reasonOverride;
@@ -817,7 +840,7 @@ function recordCacheTurn(timeline, input) {
   } else if (prevHash === input.prefixHash) {
     reason = "cache_hit";
   } else if (prevSig && prevSig !== input.chronicleSignature) {
-    reason = input.splicedArcCount > (timeline.cache.lastTurn?.splicedArcCount ?? 0) ? "arc_consolidated" : "chapter_sealed";
+    reason = volCount > (timeline.cache.lastTurn?.splicedVolumeCount ?? 0) ? "volume_consolidated" : input.splicedArcCount > (timeline.cache.lastTurn?.splicedArcCount ?? 0) ? "arc_consolidated" : "chapter_sealed";
   } else {
     reason = "prefix_changed";
   }
@@ -834,6 +857,7 @@ function recordCacheTurn(timeline, input) {
     compiledChronicleTokens: input.compiledChronicleTokens,
     dynamicRecallTokens: input.dynamicRecallTokens,
     compressionRatio,
+    splicedVolumeCount: volCount,
     splicedArcCount: input.splicedArcCount,
     splicedChapterCount: input.splicedChapterCount,
     verbatimMessageCount: input.verbatimMessageCount
@@ -911,6 +935,17 @@ function cloneForkTimeline(source, forkedChatId, sourceMessages, forkMessages) {
     return [{ ...arc, sourceMessageIds: mappedSources }];
   });
   const survivingArcIds = new Set(copy.arcs.map((a) => a.id));
+  copy.volumes = (copy.volumes ?? []).flatMap((vol) => {
+    if (!vol.arcIds.every((aid) => survivingArcIds.has(aid))) return [];
+    const mappedSources = vol.sourceMessageIds.map((srcId) => idMap.get(srcId)?.id).filter((id) => Boolean(id));
+    return [{ ...vol, sourceMessageIds: mappedSources }];
+  });
+  const survivingVolIds = new Set(copy.volumes.map((v) => v.id));
+  for (const arc of copy.arcs) {
+    if (arc.consolidatedIntoVolumeId && !survivingVolIds.has(arc.consolidatedIntoVolumeId)) {
+      arc.consolidatedIntoVolumeId = null;
+    }
+  }
   for (const chapter of copy.chapters) {
     if (chapter.consolidatedIntoArcId && !survivingArcIds.has(chapter.consolidatedIntoArcId)) {
       chapter.consolidatedIntoArcId = null;
@@ -946,6 +981,9 @@ function parseArchive(input) {
 // src/chapters.ts
 function coveredMessageIdSet(timeline) {
   const covered = /* @__PURE__ */ new Set();
+  for (const vol of timeline.volumes ?? []) {
+    for (const id of vol.sourceMessageIds) covered.add(id);
+  }
   for (const arc of timeline.arcs) {
     for (const id of arc.sourceMessageIds) covered.add(id);
   }
@@ -953,6 +991,9 @@ function coveredMessageIdSet(timeline) {
     for (const id of chapter.sourceMessageIds) covered.add(id);
   }
   return covered;
+}
+function unconsolidatedArcs(timeline) {
+  return timeline.arcs.filter((arc) => !arc.consolidatedIntoVolumeId).sort((a, b) => a.number - b.number);
 }
 function unconsolidatedChapters(timeline) {
   return timeline.chapters.filter((chapter) => !chapter.consolidatedIntoArcId).sort((a, b) => a.number - b.number);
@@ -1075,6 +1116,7 @@ function buildArcRecord(input) {
     entities,
     rawTokens,
     compressedTokens: estimateTokens(summary),
+    consolidatedIntoVolumeId: null,
     locked: false,
     createdAt: now,
     updatedAt: now
@@ -1088,6 +1130,52 @@ function buildArcRecord(input) {
   }
   return arc;
 }
+function selectVolumeCandidate(timeline, settings, options) {
+  const open = unconsolidatedArcs(timeline);
+  const minNeeded = options?.forceManual ? 2 : settings.arcsPerVolume;
+  if (open.length < minNeeded) return null;
+  const batch = open.slice(0, options?.forceManual ? Math.min(open.length, settings.arcsPerVolume) : settings.arcsPerVolume);
+  const anchorIdSet = new Set(batch.flatMap((a) => a.preservedAnchorIds));
+  const preservedAnchors = Object.values(timeline.reduced.anchors).filter(
+    (anchor) => anchor.status === "active" && anchorIdSet.has(anchor.id)
+  );
+  return { arcs: batch, preservedAnchors };
+}
+function buildVolumeRecord(input) {
+  const { timeline, candidate } = input;
+  const now = Date.now();
+  const nextNumber = (timeline.volumes ?? []).reduce((max, v) => Math.max(max, v.number), 0) + 1;
+  const summary = input.summary.trim();
+  const sourceMessageIds = candidate.arcs.flatMap((a) => a.sourceMessageIds);
+  const rawTokens = candidate.arcs.reduce((sum, a) => sum + a.rawTokens, 0);
+  const entities = uniqueStrings(candidate.arcs.flatMap((a) => a.entities));
+  const preservedAnchorIds = candidate.preservedAnchors.map((a) => a.id);
+  const volume = {
+    id: `vol:${nextNumber}:${now.toString(36)}`,
+    number: nextNumber,
+    title: input.title.trim() || `Volume ${nextNumber}`,
+    summary,
+    arcIds: candidate.arcs.map((a) => a.id),
+    sourceMessageIds,
+    startMessageIndex: Math.min(...candidate.arcs.map((a) => a.startMessageIndex)),
+    endMessageIndex: Math.max(...candidate.arcs.map((a) => a.endMessageIndex)),
+    preservedAnchorIds,
+    entities,
+    rawTokens,
+    compressedTokens: estimateTokens(summary),
+    locked: false,
+    createdAt: now,
+    updatedAt: now
+  };
+  const arcIdSet = new Set(volume.arcIds);
+  for (const arc of timeline.arcs) {
+    if (arcIdSet.has(arc.id)) {
+      arc.consolidatedIntoVolumeId = volume.id;
+      arc.updatedAt = now;
+    }
+  }
+  return volume;
+}
 
 // src/compiler.ts
 function messageText(msg) {
@@ -1098,6 +1186,10 @@ function messageText(msg) {
 function isChatHistoryMessage(msg) {
   return Boolean(msg.__isChatHistory) || typeof msg.sourceMessageId === "string";
 }
+function renderVolumeBlock(volume, header) {
+  return `${header} Volume ${volume.number}: ${volume.title}
+${volume.summary}`;
+}
 function renderArcBlock(arc, header) {
   return `${header} Arc ${arc.number}: ${arc.title}
 ${arc.summary}`;
@@ -1107,9 +1199,10 @@ function renderChapterBlock(chapter, header) {
 ${chapter.deltaSummary}`;
 }
 function chronicleSignatureFor(timeline) {
-  const arcSig = [...timeline.arcs].sort((a, b) => a.number - b.number).map((a) => `A${a.number}:${stableHash(a.title + "\n" + a.summary)}`).join("|");
+  const volSig = [...timeline.volumes ?? []].sort((a, b) => a.number - b.number).map((v) => `V${v.number}:${stableHash(v.title + "\n" + v.summary)}`).join("|");
+  const arcSig = timeline.arcs.filter((a) => !a.consolidatedIntoVolumeId).sort((a, b) => a.number - b.number).map((a) => `A${a.number}:${stableHash(a.title + "\n" + a.summary)}`).join("|");
   const chapSig = timeline.chapters.filter((c) => !c.consolidatedIntoArcId).sort((a, b) => a.number - b.number).map((c) => `C${c.number}:${stableHash(c.title + "\n" + c.deltaSummary)}`).join("|");
-  return stableHash(`${arcSig}##${chapSig}`);
+  return stableHash(`${volSig}##${arcSig}##${chapSig}`);
 }
 function tokenizeWords(text) {
   const words = text.toLocaleLowerCase().match(/[a-z0-9']{3,}/g) ?? [];
@@ -1381,77 +1474,138 @@ ${lines.join("\n")}
 function compilePrompt(input) {
   const { messages, timeline, settings } = input;
   const chronicleSig = chronicleSignatureFor(timeline);
-  const arcByMessageId = /* @__PURE__ */ new Map();
-  for (const arc of [...timeline.arcs].sort((a, b) => a.number - b.number)) {
-    for (const msgId of arc.sourceMessageIds) {
-      arcByMessageId.set(msgId, arc);
-    }
+  const activeVolumes = [...timeline.volumes ?? []].sort((a, b) => a.number - b.number);
+  const activeArcs = timeline.arcs.filter((a) => !a.consolidatedIntoVolumeId).sort((a, b) => a.number - b.number);
+  const activeChapters = timeline.chapters.filter((c) => !c.consolidatedIntoArcId).sort((a, b) => a.number - b.number);
+  const coveredMessageIds = /* @__PURE__ */ new Set();
+  const slots = [];
+  for (const vol of activeVolumes) {
+    for (const id of vol.sourceMessageIds) coveredMessageIds.add(id);
+    const content = renderVolumeBlock(vol, settings.chronicleBlockHeader);
+    slots.push({
+      tier: "volume",
+      id: vol.id,
+      number: vol.number,
+      title: vol.title,
+      summary: vol.summary,
+      content,
+      label: `LumiMemory \u2014 Volume ${vol.number}: ${vol.title}`,
+      startIdx: vol.startMessageIndex,
+      endIdx: vol.endMessageIndex,
+      tokens: estimateTokens(content),
+      emitted: false
+    });
   }
-  const chapterByMessageId = /* @__PURE__ */ new Map();
-  for (const chapter of [...timeline.chapters].sort((a, b) => a.number - b.number)) {
-    if (chapter.consolidatedIntoArcId) continue;
-    for (const msgId of chapter.sourceMessageIds) {
-      if (!arcByMessageId.has(msgId)) chapterByMessageId.set(msgId, chapter);
-    }
+  for (const arc of activeArcs) {
+    for (const id of arc.sourceMessageIds) coveredMessageIds.add(id);
+    const content = renderArcBlock(arc, settings.chronicleBlockHeader);
+    slots.push({
+      tier: "arc",
+      id: arc.id,
+      number: arc.number,
+      title: arc.title,
+      summary: arc.summary,
+      content,
+      label: `LumiMemory \u2014 Arc ${arc.number}: ${arc.title}`,
+      startIdx: arc.startMessageIndex,
+      endIdx: arc.endMessageIndex,
+      tokens: estimateTokens(content),
+      emitted: false
+    });
   }
+  for (const ch of activeChapters) {
+    for (const id of ch.sourceMessageIds) coveredMessageIds.add(id);
+    const content = renderChapterBlock(ch, settings.chronicleBlockHeader);
+    slots.push({
+      tier: "chapter",
+      id: ch.id,
+      number: ch.number,
+      title: ch.title,
+      summary: ch.deltaSummary,
+      content,
+      label: `LumiMemory \u2014 Chapter ${ch.number}: ${ch.title}`,
+      startIdx: ch.startMessageIndex,
+      endIdx: ch.endMessageIndex,
+      tokens: estimateTokens(content),
+      emitted: false
+    });
+  }
+  slots.sort((a, b) => a.startIdx - b.startIdx || a.endIdx - b.endIdx);
   const splicedMessages = [];
   const breakdown = [];
-  const emittedArcIds = /* @__PURE__ */ new Set();
-  const emittedChapterIds = /* @__PURE__ */ new Set();
+  const splicedVolumes = [];
   const splicedArcs = [];
   const splicedChapters = [];
   let rawHistoryTokens = 0;
   let compiledChronicleTokens = 0;
   let firstVerbatimIndex = null;
+  let histEnd = -1;
   const verbatimHistoryIndices = [];
+  const flushSlotsBefore = (insertPos, beforeChatIdx) => {
+    const toInsert = [];
+    for (const slot of slots) {
+      if (slot.emitted || slot.endIdx >= beforeChatIdx) continue;
+      slot.emitted = true;
+      compiledChronicleTokens += slot.tokens;
+      const msg = {
+        role: settings.chronicleRole,
+        content: slot.content,
+        __lumimemoryChronicle: slot.label
+      };
+      toInsert.push({ msg, slot });
+      if (slot.tier === "volume") {
+        splicedVolumes.push({ id: slot.id, number: slot.number, title: slot.title, summary: slot.summary, tokens: slot.tokens });
+      } else if (slot.tier === "arc") {
+        splicedArcs.push({ id: slot.id, number: slot.number, title: slot.title, summary: slot.summary, tokens: slot.tokens });
+      } else {
+        splicedChapters.push({ id: slot.id, number: slot.number, title: slot.title, summary: slot.summary, tokens: slot.tokens });
+      }
+    }
+    if (toInsert.length === 0) return;
+    for (const entry of breakdown) {
+      if (entry.messageIndex >= insertPos) entry.messageIndex += toInsert.length;
+    }
+    if (firstVerbatimIndex !== null && firstVerbatimIndex >= insertPos) {
+      firstVerbatimIndex += toInsert.length;
+    }
+    for (let i = 0; i < verbatimHistoryIndices.length; i += 1) {
+      if (verbatimHistoryIndices[i] >= insertPos) verbatimHistoryIndices[i] += toInsert.length;
+    }
+    splicedMessages.splice(insertPos, 0, ...toInsert.map((item) => item.msg));
+    for (let i = 0; i < toInsert.length; i += 1) {
+      breakdown.push({ messageIndex: insertPos + i, name: toInsert[i].slot.label });
+    }
+  };
+  let fallbackSeqIdx = 0;
   for (const msg of messages) {
     const isHistory = isChatHistoryMessage(msg);
-    if (isHistory) {
-      rawHistoryTokens += estimateTokens(messageText(msg));
+    if (!isHistory) {
+      splicedMessages.push(msg);
+      continue;
     }
+    rawHistoryTokens += estimateTokens(messageText(msg));
+    const msgIdx = typeof msg.sourceIndexInChat === "number" ? msg.sourceIndexInChat : fallbackSeqIdx;
+    fallbackSeqIdx = msgIdx + 1;
+    flushSlotsBefore(splicedMessages.length, msgIdx);
     const srcId = msg.sourceMessageId;
-    if (isHistory && srcId) {
-      const arc = arcByMessageId.get(srcId);
-      if (arc) {
-        if (!emittedArcIds.has(arc.id)) {
-          emittedArcIds.add(arc.id);
-          const content = renderArcBlock(arc, settings.chronicleBlockHeader);
-          const tokens = estimateTokens(content);
-          compiledChronicleTokens += tokens;
-          const insertIdx = splicedMessages.length;
-          splicedMessages.push({ role: "system", content });
-          breakdown.push({ messageIndex: insertIdx, name: `LumiMemory \u2014 Arc ${arc.number}: ${arc.title}` });
-          splicedArcs.push({ id: arc.id, number: arc.number, title: arc.title, summary: arc.summary, tokens });
-        }
-        continue;
-      }
-      const chapter = chapterByMessageId.get(srcId);
-      if (chapter) {
-        if (!emittedChapterIds.has(chapter.id)) {
-          emittedChapterIds.add(chapter.id);
-          const content = renderChapterBlock(chapter, settings.chronicleBlockHeader);
-          const tokens = estimateTokens(content);
-          compiledChronicleTokens += tokens;
-          const insertIdx = splicedMessages.length;
-          splicedMessages.push({ role: "system", content });
-          breakdown.push({ messageIndex: insertIdx, name: `LumiMemory \u2014 Chapter ${chapter.number}: ${chapter.title}` });
-          splicedChapters.push({
-            id: chapter.id,
-            number: chapter.number,
-            title: chapter.title,
-            summary: chapter.deltaSummary,
-            tokens
-          });
-        }
-        continue;
-      }
+    if (srcId && coveredMessageIds.has(srcId)) {
+      histEnd = splicedMessages.length;
+      continue;
     }
     const nextIdx = splicedMessages.length;
     splicedMessages.push(msg);
-    if (isHistory) {
-      if (firstVerbatimIndex === null) firstVerbatimIndex = nextIdx;
-      verbatimHistoryIndices.push(nextIdx);
-    }
+    if (firstVerbatimIndex === null) firstVerbatimIndex = nextIdx;
+    verbatimHistoryIndices.push(nextIdx);
+    histEnd = splicedMessages.length;
+  }
+  let leadingSysEnd = 0;
+  while (leadingSysEnd < splicedMessages.length && splicedMessages[leadingSysEnd].role === "system" && !isChatHistoryMessage(splicedMessages[leadingSysEnd])) {
+    leadingSysEnd += 1;
+  }
+  flushSlotsBefore(histEnd < 0 ? leadingSysEnd : histEnd, Number.POSITIVE_INFINITY);
+  if (rawHistoryTokens < compiledChronicleTokens) {
+    const coveredRaw = activeVolumes.reduce((s, v) => s + v.rawTokens, 0) + activeArcs.reduce((s, a) => s + a.rawTokens, 0) + activeChapters.reduce((s, c) => s + c.rawTokens, 0);
+    rawHistoryTokens = Math.max(rawHistoryTokens, coveredRaw);
   }
   const recentVerbatimMessages = verbatimHistoryIndices.slice(-4).map((idx) => splicedMessages[idx]);
   const dynamic = buildDynamicRecallBlock({
@@ -1525,6 +1679,7 @@ function compilePrompt(input) {
     capturedAt: Date.now(),
     active: timeline.active && !timeline.paused,
     reason: !timeline.active ? "LumiMemory is inactive for this chat." : timeline.paused ? "LumiMemory is paused for this chat." : null,
+    splicedVolumes,
     splicedArcs,
     splicedChapters,
     dynamicBlock: dynamic.blockText,
@@ -2105,6 +2260,88 @@ ${anchorsText}
     };
   }
 }
+var VOLUME_TOOL_SCHEMA = {
+  type: "object",
+  properties: {
+    title: { type: "string", description: "Concise 2-6 word evocative Volume title." },
+    summary: {
+      type: "string",
+      description: "High-level multi-arc Volume chronicle (5-10 sentences) preserving overarching plot trajectory, major character transformations, and irreversible world changes."
+    }
+  },
+  required: ["title", "summary"]
+};
+var VOLUME_SYSTEM_PROMPT = [
+  "You are LumiMemory's marathon-campaign Volume consolidator.",
+  "Call lumi_memory_consolidate_volume_v1 (or reply with raw JSON) exactly once.",
+  "Synthesize the given sequence of Arcs into one compact, enduring Volume chronicle.",
+  "All unresolved verbatim anchors (vows, injuries, nicknames, key items) are preserved separately outside the Volume, so focus on macro story momentum, major alliances/betrayals, and permanent consequences."
+].join("\n");
+async function consolidateVolumeWithController(input) {
+  const startedAt = Date.now();
+  const nextNumber = (input.timeline.volumes ?? []).reduce((max, v) => Math.max(max, v.number), 0) + 1;
+  const arcsText = input.candidate.arcs.map((a) => `Arc ${a.number} \u2014 ${a.title}:
+${a.summary}`).join("\n\n");
+  const anchorsText = input.candidate.preservedAnchors.map((a) => `- [${a.kind}] "${a.quote}"`).join("\n");
+  const userPrompt = [
+    "<arcs_to_consolidate>",
+    arcsText,
+    "</arcs_to_consolidate>",
+    anchorsText ? `
+<preserved_verbatim_anchors>
+${anchorsText}
+</preserved_verbatim_anchors>` : ""
+  ].join("\n");
+  try {
+    const res = await runStructuredQuietCall({
+      userId: input.userId,
+      chatId: input.chatId,
+      settings: input.settings,
+      fallbackConnectionId: input.fallbackConnectionId,
+      toolName: "lumi_memory_consolidate_volume_v1",
+      toolDescription: "Consolidate sealed arcs into a cohesive Volume chronicle.",
+      schema: VOLUME_TOOL_SCHEMA,
+      systemPrompt: VOLUME_SYSTEM_PROMPT,
+      userPrompt,
+      signal: input.signal
+    });
+    const normalized = normalizeArcOutput(res.parsed, nextNumber);
+    if (!normalized) throw new Error("Controller returned empty or invalid Volume summary.");
+    return {
+      result: { title: normalized.title.replace(/^Arc /, "Volume "), summary: normalized.summary },
+      run: {
+        id: `run:${startedAt.toString(36)}`,
+        operation: "consolidate_volume",
+        startedAt,
+        durationMs: res.durationMs,
+        ok: true,
+        provider: res.provider,
+        model: res.model,
+        structuredSource: res.structuredSource,
+        inputTokens: res.inputTokens,
+        summary: `Consolidated ${input.candidate.arcs.length} arcs into Volume ${nextNumber}: "${normalized.title}".`,
+        error: null
+      }
+    };
+  } catch (error) {
+    return {
+      result: null,
+      run: {
+        id: `run:${startedAt.toString(36)}`,
+        operation: "consolidate_volume",
+        startedAt,
+        durationMs: Date.now() - startedAt,
+        ok: false,
+        provider: null,
+        model: null,
+        structuredSource: "none",
+        inputTokens: null,
+        summary: "Volume consolidation failed.",
+        error: error instanceof Error ? error.message : String(error)
+      }
+    };
+  }
+}
 async function testControllerConnection(input) {
   const startedAt = Date.now();
   try {
@@ -2464,6 +2701,12 @@ async function refreshEmbeddingsForTimeline(timeline, settings, userId, signal) 
 function publishRpcState(timeline) {
   spindle.rpcPool.sync("state.current", makeMemoryLumiStateSnapshot(timeline), { requires: [] });
 }
+function bumpCacheEpoch(chatId) {
+  try {
+    spindle.rpcPool.sync(`cache_epoch.${chatId}`, { epoch: `${Date.now()}` }, { requires: [] });
+  } catch {
+  }
+}
 async function buildFrontendState(userId, requestedChatId, characterId) {
   const active = activeChats.get(userId) ?? { chatId: null, characterId: null };
   const chatId = requestedChatId === void 0 ? active.chatId : requestedChatId;
@@ -2547,6 +2790,7 @@ async function reconcileChat(userId, chatId, options) {
     timeline.analyzedMessageHashes = {};
     timeline.chapters = timeline.chapters.filter((c) => c.locked);
     timeline.arcs = timeline.arcs.filter((a) => a.locked);
+    timeline.volumes = (timeline.volumes ?? []).filter((v) => v.locked);
     timeline.reduced = reduceLedger(timeline);
     timeline.revision += 1;
   }
@@ -2638,6 +2882,7 @@ async function reconcileChat(userId, chatId, options) {
         });
         timeline.chapters.push(chapter);
         timeline.revision += 1;
+        bumpCacheEpoch(chatId);
         await persistAndPublish(timeline, userId, false);
         if (options?.forceSeal) break;
       }
@@ -2675,8 +2920,46 @@ async function reconcileChat(userId, chatId, options) {
         });
         timeline.arcs.push(arc);
         timeline.revision += 1;
+        bumpCacheEpoch(chatId);
         await persistAndPublish(timeline, userId, false);
         if (options?.forceConsolidate) break;
+      }
+    }
+    if (settings.autoConsolidateVolumes) {
+      let guard = 0;
+      while (guard < 2) {
+        ctrl.signal.throwIfAborted();
+        const volCandidate = selectVolumeCandidate(timeline, settings);
+        if (!volCandidate) break;
+        guard += 1;
+        busyPhases.set(k, `Consolidating ${volCandidate.arcs.length} arcs into Volume\u2026`);
+        await sendState(userId, chatId);
+        const { result, run } = await consolidateVolumeWithController({
+          userId,
+          chatId,
+          timeline,
+          candidate: volCandidate,
+          settings,
+          fallbackConnectionId,
+          signal: ctrl.signal
+        });
+        pushRun(userId, run);
+        if (!run.ok || !result) {
+          timeline.health = "error";
+          timeline.error = run.error ?? "Volume consolidation failed.";
+          await persistAndPublish(timeline, userId);
+          return;
+        }
+        const volume = buildVolumeRecord({
+          timeline,
+          candidate: volCandidate,
+          title: result.title,
+          summary: result.summary
+        });
+        timeline.volumes = [...timeline.volumes ?? [], volume];
+        timeline.revision += 1;
+        bumpCacheEpoch(chatId);
+        await persistAndPublish(timeline, userId, false);
       }
     }
     if (settings.embeddingsEnabled && hasPermission("embeddings")) {
@@ -2799,6 +3082,7 @@ spindle.registerInterceptor(async (messages, context) => {
         rawHistoryTokens: compiled.preview.rawHistoryTokens,
         compiledChronicleTokens: compiled.preview.compiledChronicleTokens,
         dynamicRecallTokens: compiled.preview.dynamicTokens,
+        splicedVolumeCount: compiled.preview.splicedVolumes.length,
         splicedArcCount: compiled.preview.splicedArcs.length,
         splicedChapterCount: compiled.preview.splicedChapters.length,
         verbatimMessageCount: messages.filter((m) => m.__isChatHistory || typeof m.sourceMessageId === "string").length,
@@ -3016,7 +3300,22 @@ spindle.onFrontendMessage(async (payload, userId) => {
         userId
       );
       let entryCount = 0;
-      for (const arc of [...timeline.arcs].sort((a, b) => a.number - b.number)) {
+      for (const vol of [...timeline.volumes ?? []].sort((a, b) => a.number - b.number)) {
+        await spindle.world_books.entries.create(
+          book.id,
+          {
+            comment: `Volume ${vol.number}: ${vol.title}`,
+            key: vol.entities.length > 0 ? vol.entities : [`volume ${vol.number}`],
+            content: renderVolumeBlock(vol, settings.chronicleBlockHeader),
+            constant: true,
+            disabled: false,
+            order_value: 50 + vol.number
+          },
+          userId
+        );
+        entryCount += 1;
+      }
+      for (const arc of timeline.arcs.filter((a) => !a.consolidatedIntoVolumeId).sort((a, b) => a.number - b.number)) {
         await spindle.world_books.entries.create(
           book.id,
           {

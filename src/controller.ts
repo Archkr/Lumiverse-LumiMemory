@@ -4,6 +4,7 @@ import { messageContentHash, uniqueStrings } from "./engine";
 import type {
   ArcCandidate,
   SealCandidate,
+  VolumeCandidate,
 } from "./chapters";
 import type {
   ChatMessageLike,
@@ -696,6 +697,97 @@ export async function consolidateArcWithController(input: {
         structuredSource: "none",
         inputTokens: null,
         summary: "Arc consolidation failed.",
+        error: error instanceof Error ? error.message : String(error),
+      },
+    };
+  }
+}
+
+const VOLUME_TOOL_SCHEMA: Record<string, unknown> = {
+  type: "object",
+  properties: {
+    title: { type: "string", description: "Concise 2-6 word evocative Volume title." },
+    summary: {
+      type: "string",
+      description: "High-level multi-arc Volume chronicle (5-10 sentences) preserving overarching plot trajectory, major character transformations, and irreversible world changes.",
+    },
+  },
+  required: ["title", "summary"],
+};
+
+const VOLUME_SYSTEM_PROMPT = [
+  "You are LumiMemory's marathon-campaign Volume consolidator.",
+  "Call lumi_memory_consolidate_volume_v1 (or reply with raw JSON) exactly once.",
+  "Synthesize the given sequence of Arcs into one compact, enduring Volume chronicle.",
+  "All unresolved verbatim anchors (vows, injuries, nicknames, key items) are preserved separately outside the Volume, so focus on macro story momentum, major alliances/betrayals, and permanent consequences.",
+].join("\n");
+
+export async function consolidateVolumeWithController(input: {
+  userId: string;
+  chatId: string;
+  timeline: LedgerTimelineV1;
+  candidate: VolumeCandidate;
+  settings: LumiMemorySettings;
+  fallbackConnectionId?: string | null;
+  signal?: AbortSignal;
+}): Promise<{ result: { title: string; summary: string } | null; run: ControllerRunRecord }> {
+  const startedAt = Date.now();
+  const nextNumber = (input.timeline.volumes ?? []).reduce((max, v) => Math.max(max, v.number), 0) + 1;
+  const arcsText = input.candidate.arcs.map((a) => `Arc ${a.number} — ${a.title}:\n${a.summary}`).join("\n\n");
+  const anchorsText = input.candidate.preservedAnchors.map((a) => `- [${a.kind}] "${a.quote}"`).join("\n");
+
+  const userPrompt = [
+    "<arcs_to_consolidate>",
+    arcsText,
+    "</arcs_to_consolidate>",
+    anchorsText ? `\n<preserved_verbatim_anchors>\n${anchorsText}\n</preserved_verbatim_anchors>` : "",
+  ].join("\n");
+
+  try {
+    const res = await runStructuredQuietCall({
+      userId: input.userId,
+      chatId: input.chatId,
+      settings: input.settings,
+      fallbackConnectionId: input.fallbackConnectionId,
+      toolName: "lumi_memory_consolidate_volume_v1",
+      toolDescription: "Consolidate sealed arcs into a cohesive Volume chronicle.",
+      schema: VOLUME_TOOL_SCHEMA,
+      systemPrompt: VOLUME_SYSTEM_PROMPT,
+      userPrompt,
+      signal: input.signal,
+    });
+    const normalized = normalizeArcOutput(res.parsed, nextNumber);
+    if (!normalized) throw new Error("Controller returned empty or invalid Volume summary.");
+    return {
+      result: { title: normalized.title.replace(/^Arc /, "Volume "), summary: normalized.summary },
+      run: {
+        id: `run:${startedAt.toString(36)}`,
+        operation: "consolidate_volume",
+        startedAt,
+        durationMs: res.durationMs,
+        ok: true,
+        provider: res.provider,
+        model: res.model,
+        structuredSource: res.structuredSource,
+        inputTokens: res.inputTokens,
+        summary: `Consolidated ${input.candidate.arcs.length} arcs into Volume ${nextNumber}: "${normalized.title}".`,
+        error: null,
+      },
+    };
+  } catch (error) {
+    return {
+      result: null,
+      run: {
+        id: `run:${startedAt.toString(36)}`,
+        operation: "consolidate_volume",
+        startedAt,
+        durationMs: Date.now() - startedAt,
+        ok: false,
+        provider: null,
+        model: null,
+        structuredSource: "none",
+        inputTokens: null,
+        summary: "Volume consolidation failed.",
         error: error instanceof Error ? error.message : String(error),
       },
     };

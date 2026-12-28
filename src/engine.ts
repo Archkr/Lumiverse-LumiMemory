@@ -40,11 +40,14 @@ export const DEFAULT_SETTINGS: LumiMemorySettings = {
   autoExtractEvents: true,
   autoSealChapters: true,
   autoConsolidateArcs: true,
+  autoConsolidateVolumes: true,
   extractionBatchSize: 6,
   verbatimTailMessages: 8,
   minChapterMessages: 8,
   maxChapterMessages: 16,
   chaptersPerArc: 5,
+  arcsPerVolume: 4,
+  chronicleRole: "system",
   injectionPlacement: "late_tail",
   lateTailDepth: 2,
   dynamicTokenBudget: 1400,
@@ -160,11 +163,20 @@ export function normalizeSettings(input: unknown): LumiMemorySettings {
       typeof raw.autoSealChapters === "boolean" ? raw.autoSealChapters : DEFAULT_SETTINGS.autoSealChapters,
     autoConsolidateArcs:
       typeof raw.autoConsolidateArcs === "boolean" ? raw.autoConsolidateArcs : DEFAULT_SETTINGS.autoConsolidateArcs,
+    autoConsolidateVolumes:
+      typeof raw.autoConsolidateVolumes === "boolean"
+        ? raw.autoConsolidateVolumes
+        : DEFAULT_SETTINGS.autoConsolidateVolumes,
     extractionBatchSize: Math.round(clampNumber(raw.extractionBatchSize, DEFAULT_SETTINGS.extractionBatchSize, 2, 20)),
     verbatimTailMessages: Math.round(clampNumber(raw.verbatimTailMessages, DEFAULT_SETTINGS.verbatimTailMessages, 2, 40)),
     minChapterMessages: minChapter,
     maxChapterMessages: maxChapter,
     chaptersPerArc: Math.round(clampNumber(raw.chaptersPerArc, DEFAULT_SETTINGS.chaptersPerArc, 2, 16)),
+    arcsPerVolume: Math.round(clampNumber(raw.arcsPerVolume, DEFAULT_SETTINGS.arcsPerVolume, 2, 12)),
+    chronicleRole:
+      raw.chronicleRole === "system" || raw.chronicleRole === "assistant" || raw.chronicleRole === "user"
+        ? raw.chronicleRole
+        : DEFAULT_SETTINGS.chronicleRole,
     injectionPlacement: placement,
     lateTailDepth: Math.round(clampNumber(raw.lateTailDepth, DEFAULT_SETTINGS.lateTailDepth, 1, 10)),
     dynamicTokenBudget: Math.round(clampNumber(raw.dynamicTokenBudget, DEFAULT_SETTINGS.dynamicTokenBudget, 300, 8000)),
@@ -241,6 +253,7 @@ export function createTimeline(chatId: string): LedgerTimelineV1 {
     analyzedMessageHashes: {},
     chapters: [],
     arcs: [],
+    volumes: [],
     embeddings: {},
     reduced: createEmptyReducedState(),
     cache: createEmptyCacheSummary(),
@@ -277,7 +290,13 @@ export function normalizeTimeline(input: unknown, chatId: string): LedgerTimelin
         ? { ...(raw.analyzedMessageHashes as Record<string, string>) }
         : {},
     chapters: Array.isArray(raw.chapters) ? (raw.chapters as LedgerTimelineV1["chapters"]) : [],
-    arcs: Array.isArray(raw.arcs) ? (raw.arcs as LedgerTimelineV1["arcs"]) : [],
+    arcs: Array.isArray(raw.arcs)
+      ? (raw.arcs as LedgerTimelineV1["arcs"]).map((arc) => ({
+          ...arc,
+          consolidatedIntoVolumeId: arc.consolidatedIntoVolumeId ?? null,
+        }))
+      : [],
+    volumes: Array.isArray(raw.volumes) ? (raw.volumes as LedgerTimelineV1["volumes"]) : [],
     embeddings:
       raw.embeddings && typeof raw.embeddings === "object" && !Array.isArray(raw.embeddings)
         ? { ...(raw.embeddings as LedgerTimelineV1["embeddings"]) }
@@ -912,18 +931,29 @@ export function reconcileTimelineWithTranscript(
     return true;
   });
 
-  // If any chapter inside an unlocked arc was invalidated, unpack/invalidate that arc.
+  // If any chapter inside an unlocked arc was invalidated, unpack/invalidate that arc (and dependent unlocked volumes).
   const invalidatedArcIds: string[] = [];
   if (invalidatedChapterSet.size > 0) {
+    const invalidatedArcSet = new Set<string>();
     timeline.arcs = timeline.arcs.filter((arc) => {
       if (arc.locked) return true;
       const broken = arc.chapterIds.some((cid) => invalidatedChapterSet.has(cid));
       if (broken) {
         invalidatedArcIds.push(arc.id);
+        invalidatedArcSet.add(arc.id);
         return false;
       }
       return true;
     });
+    if (invalidatedArcSet.size > 0) {
+      timeline.volumes = timeline.volumes.filter((vol) => vol.locked || !vol.arcIds.some((aid) => invalidatedArcSet.has(aid)));
+      const survivingVolIds = new Set(timeline.volumes.map((v) => v.id));
+      for (const arc of timeline.arcs) {
+        if (arc.consolidatedIntoVolumeId && !survivingVolIds.has(arc.consolidatedIntoVolumeId)) {
+          arc.consolidatedIntoVolumeId = null;
+        }
+      }
+    }
     // Unmark surviving chapters whose parent arc was removed so they remain active chapters.
     const survivingArcIds = new Set(timeline.arcs.map((a) => a.id));
     for (const chapter of timeline.chapters) {
@@ -1002,6 +1032,7 @@ export function recordCacheTurn(
     rawHistoryTokens: number;
     compiledChronicleTokens: number;
     dynamicRecallTokens: number;
+    splicedVolumeCount?: number;
     splicedArcCount: number;
     splicedChapterCount: number;
     verbatimMessageCount: number;
@@ -1010,6 +1041,7 @@ export function recordCacheTurn(
 ): CacheTurnTelemetry {
   const prevHash = timeline.cache.lastPrefixHash;
   const prevSig = timeline.cache.lastChronicleSignature;
+  const volCount = input.splicedVolumeCount ?? 0;
   let reason: CacheEventReason;
   if (input.reasonOverride) {
     reason = input.reasonOverride;
@@ -1018,9 +1050,11 @@ export function recordCacheTurn(
   } else if (prevHash === input.prefixHash) {
     reason = "cache_hit";
   } else if (prevSig && prevSig !== input.chronicleSignature) {
-    reason = input.splicedArcCount > (timeline.cache.lastTurn?.splicedArcCount ?? 0)
-      ? "arc_consolidated"
-      : "chapter_sealed";
+    reason = volCount > (timeline.cache.lastTurn?.splicedVolumeCount ?? 0)
+      ? "volume_consolidated"
+      : input.splicedArcCount > (timeline.cache.lastTurn?.splicedArcCount ?? 0)
+        ? "arc_consolidated"
+        : "chapter_sealed";
   } else {
     reason = "prefix_changed";
   }
@@ -1045,6 +1079,7 @@ export function recordCacheTurn(
     compiledChronicleTokens: input.compiledChronicleTokens,
     dynamicRecallTokens: input.dynamicRecallTokens,
     compressionRatio,
+    splicedVolumeCount: volCount,
     splicedArcCount: input.splicedArcCount,
     splicedChapterCount: input.splicedChapterCount,
     verbatimMessageCount: input.verbatimMessageCount,
@@ -1139,6 +1174,17 @@ export function cloneForkTimeline(
   });
 
   const survivingArcIds = new Set(copy.arcs.map((a) => a.id));
+  copy.volumes = (copy.volumes ?? []).flatMap((vol) => {
+    if (!vol.arcIds.every((aid) => survivingArcIds.has(aid))) return [];
+    const mappedSources = vol.sourceMessageIds.map((srcId) => idMap.get(srcId)?.id).filter((id): id is string => Boolean(id));
+    return [{ ...vol, sourceMessageIds: mappedSources }];
+  });
+  const survivingVolIds = new Set(copy.volumes.map((v) => v.id));
+  for (const arc of copy.arcs) {
+    if (arc.consolidatedIntoVolumeId && !survivingVolIds.has(arc.consolidatedIntoVolumeId)) {
+      arc.consolidatedIntoVolumeId = null;
+    }
+  }
   for (const chapter of copy.chapters) {
     if (chapter.consolidatedIntoArcId && !survivingArcIds.has(chapter.consolidatedIntoArcId)) {
       chapter.consolidatedIntoArcId = null;
